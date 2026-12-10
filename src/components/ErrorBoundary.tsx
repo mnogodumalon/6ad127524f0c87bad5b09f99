@@ -1,5 +1,6 @@
 import { Component, type ReactNode, type ErrorInfo } from 'react';
 import * as Sentry from '@sentry/react';
+import { errorTags } from '@/lib/sentry';
 import { IconAlertTriangle, IconRefresh, IconTool, IconCheck } from '@tabler/icons-react';
 import { t } from '@/i18n';
 
@@ -47,6 +48,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
     Sentry.captureException(error, {
       contexts: { react: { componentStack: info.componentStack ?? '' } },
       tags: {
+        ...errorTags(),
         appgroup_id: APPGROUP_ID,
         source: 'error_boundary',
         surface: isPublicRoute() ? 'public' : 'app',
@@ -125,7 +127,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
       <div data-testid="error-boundary-fallback" className="flex flex-col items-center justify-center min-h-screen gap-4 p-8">
         <div className="w-12 h-12 rounded-2xl bg-destructive/10 flex items-center justify-center">
           {repairDone
-            ? <IconCheck size={22} className="text-green-500" />
+            ? <IconCheck size={22} className="text-success" />
             : <IconAlertTriangle size={22} className="text-destructive" />}
         </div>
         <div className="text-center">

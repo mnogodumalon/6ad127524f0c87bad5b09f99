@@ -6,6 +6,7 @@ import {
 } from '@/components/widgets/RecordView';
 import { t, appLabel, fieldLabel } from '@/i18n';
 import { usePermissions } from '@/lib/permissions';
+import { displayNameOf } from '@/lib/journey/rules';
 
 export interface VerleihvorgaengeDetailsProps {
   /** Der Record — enriched oder roh; alle Felder werden hier gerendert. */
@@ -48,13 +49,13 @@ export function VerleihvorgaengeDetails({
       <RecordSection title={t('relations')} cols={2}>
         <RecordRelation
           label={fieldLabel('verleihvorgaenge', 'kunde')}
-          name={kundeTarget?.fields.kunde_firstname ?? '—'}
+          name={kundeTarget ? (displayNameOf('kunden', kundeTarget.fields as Record<string, unknown>) || '—') : '—'}
           meta={[kundeTarget?.fields.email, kundeTarget?.fields.telefon].filter(Boolean).join(' · ') || undefined}
           onClick={kundeTarget && onOpenKunden ? () => onOpenKunden!(kundeTarget!) : undefined}
         />
         <RecordRelation
           label={fieldLabel('verleihvorgaenge', 'skateboard')}
-          name={skateboardTarget?.fields.bezeichnung ?? '—'}
+          name={skateboardTarget ? (displayNameOf('skateboards', skateboardTarget.fields as Record<string, unknown>) || '—') : '—'}
           meta={[skateboardTarget?.fields.marke].filter(Boolean).join(' · ') || undefined}
           onClick={skateboardTarget && onOpenSkateboards ? () => onOpenSkateboards!(skateboardTarget!) : undefined}
         />

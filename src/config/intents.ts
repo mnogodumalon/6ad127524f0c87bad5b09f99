@@ -43,9 +43,9 @@ export interface IntentLink {
 
 export const INTENTS: IntentLink[] = [
   // <custom:intents>
-  { path: '/intents/verleih-anlegen', label: { de: 'Verleih anlegen', en: 'Create rental' }, icon: IconCalendarPlus, description: 'Kunde und Skateboard wählen, Zeitraum und Kaution erfassen, Verleih reservieren' },
-  { path: '/intents/board-ausgeben', label: { de: 'Board ausgeben', en: 'Hand out board' }, icon: IconHandOff, description: 'Reservierten Verleih auswählen und das Board übergeben' },
-  { path: '/intents/rueckgabe-erfassen', label: { de: 'Rückgabe erfassen', en: 'Record return' }, icon: IconArrowBackUp, description: 'Verliehenen Vorgang auswählen, Rückgabe mit Zustand erfassen' },
+  { path: '/intents/verleih-anlegen', label: { de: 'Verleih anlegen', en: 'Create rental' }, icon: IconCalendarPlus, description: { de: 'Kunde und Skateboard wählen, Zeitraum und Kaution erfassen, Verleih reservieren', en: 'Select customer and skateboard, enter rental period and deposit, reserve rental' } },
+  { path: '/intents/board-ausgeben', label: { de: 'Board ausgeben', en: 'Hand out board' }, icon: IconHandOff, description: { de: 'Reservierten Verleih auswählen und das Board übergeben', en: 'Select reserved rental and hand over the board' } },
+  { path: '/intents/rueckgabe-erfassen', label: { de: 'Rückgabe erfassen', en: 'Record return' }, icon: IconArrowBackUp, description: { de: 'Verliehenen Vorgang auswählen, Rückgabe mit Zustand erfassen', en: 'Select active rental, record return with condition' } },
   // </custom:intents>
 ];
 
@@ -65,5 +65,5 @@ export const INTENTS_PENDING = false;
  * pulsing "werden erstellt …" in every deployed Phase-1 bundle forever — no
  * code path redeploys Phase 1 without the flag (live 03.09.2026).
  */
-export const INTENTS_PENDING_SINCE: string | null = '2026-10-15T19:20:48+00:00';
+export const INTENTS_PENDING_SINCE: string | null = null;
 export const PENDING_MAX_MINUTES = 30;

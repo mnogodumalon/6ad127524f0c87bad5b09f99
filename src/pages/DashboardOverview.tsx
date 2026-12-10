@@ -128,7 +128,9 @@ export default function DashboardOverview({ data }: { data: DashboardData }) {
   const first = overdue[0];
   const empty = enriched.length === 0;
   const context = overdue.length > 0
-    ? tx`${namen(overdue.map(r => r.kundeName))} ${overdue.length === 1 ? 'hat' : 'haben'} ein Board noch nicht zurückgebracht.`
+    ? overdue.length === 1
+      ? tx`${namen(overdue.map(r => r.kundeName))} hat ein Board noch nicht zurückgebracht.`
+      : tx`${namen(overdue.map(r => r.kundeName))} haben ein Board noch nicht zurückgebracht.`
     : dueToday.length > 0
       ? tx`Heute bringen ${namen(dueToday.map(r => r.kundeName))} ihre Boards zurück.`
       : tx`Alles im Plan — ${available.length} von ${skateboards.length} Boards sind frei.`;

@@ -26,7 +26,7 @@ import { labelOf, type EntityKey } from './rules';
 
 /** The writable fields of each entity — the keys a message may address (generated). */
 export interface MessageFields {
-  "skateboards": "bezeichnung" | "marke" | "typ" | "deckbreite" | "zustand" | "preis_pro_tag" | "verfuegbar" | "bemerkungen";
+  "skateboards": "bezeichnung" | "marke" | "typ" | "deckbreite" | "zustand" | "preis_pro_tag" | "verfuegbar" | "foto" | "bemerkungen";
   "kunden": "kunde_firstname" | "kunde_lastname" | "geburtsdatum" | "email" | "telefon" | "instagram_profil" | "strasse" | "hausnummer" | "plz" | "ort" | "schutzausruestung";
   "verleihvorgaenge": "kunde" | "skateboard" | "ausleihdatum" | "geplante_rueckgabe" | "tatsaechliche_rueckgabe" | "kaution" | "gesamtpreis" | "status" | "zustand_rueckgabe" | "bemerkungen";
   "skateparks": "parkname" | "strasse" | "hausnummer" | "plz" | "ort" | "standort" | "oeffnungszeiten" | "ansprechperson" | "bemerkungen";

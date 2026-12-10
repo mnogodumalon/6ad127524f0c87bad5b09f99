@@ -1,10 +1,10 @@
 /**
- * Occupancy semantics — DECIDED BY THE BUILD AGENT, never by a heuristic.
- *
- * The Phase-2 orchestrator writes its decision to `.intents-staging/occupancy.json`
- * (stay pair, booked resource, statuses that do not occupy); the integration
- * step validates it against the app metadata and renders it into the block
- * below. Scaffold updates keep the block. Do not edit outside the markers.
+ * Occupancy semantics — DECIDED BY THE PLAN when it has a no_overlap check
+ * (rendered below, generator-owned), else by the build agent, never by a
+ * heuristic. Without a plan the Phase-2 orchestrator writes its decision to
+ * `.intents-staging/occupancy.json` (stay pair, booked resource, statuses
+ * that do not occupy); the integration step validates it against the app
+ * metadata and renders it into the block below. Do not edit outside the markers.
  *
  * Both doors read this and nothing else: `occupancyFor` (internal flows AND
  * public pages) and the owner service (the public grant's occupancy read).
@@ -12,7 +12,7 @@
  * a plain date field pair is shown instead.
  *
  * Facts from the metadata — candidates, NOT decisions:
- *   - skateboards: lookups typ[street|longboard|anfaenger_set|elektro|cruiser], zustand[neu|gut|gebraucht|reparaturbeduerftig]
+ *   - skateboards: lookups typ[cruiser|street|longboard|anfaenger_set|elektro], zustand[neu|gut|gebraucht|reparaturbeduerftig]
  *   - kunden: no date pair, no references
  *   - verleihvorgaenge: applookups kunde→kunden, skateboard→skateboards · lookups status[reserviert|verliehen|zurueckgegeben|ueberfaellig], zustand_rueckgabe[einwandfrei|leichte_gebrauchsspuren|beschaedigt]
  *   - skateparks: no date pair, no references
@@ -48,6 +48,9 @@ export const OCCUPANCY: Partial<Record<EntityKey, OccupancyRule>> = {
 export interface TakenRule {
   entity: EntityKey;
   field: string;
+  /** F1: a taking record in one of these statuses takes nothing (a cancelled booking) */
+  statusField?: string;
+  freeKeys?: string[];
 }
 
 export const TAKEN_BY: Partial<Record<EntityKey, TakenRule>> = {

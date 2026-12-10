@@ -13,7 +13,7 @@
  *  ✓ useState<SkateparksDialogDefaults | undefined>(undefined)
  */
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import type { Skateparks } from '@/types/app';
+import type { Skateparks, CreateSkateparks } from '@/types/app';
 import { APP_IDS } from '@/types/app';
 import { extractRecordId, createRecordUrl, cleanFieldsForApi, getUserProfile } from '@/services/livingAppsService';
 import {
@@ -24,7 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { ComputedContext } from '@/config/form-enhancements/types';
-import { applyFieldOrder, flattenFieldOrder, applyDefaults, evalComputed, numberInputProps, clampNumberValue, classifyComputed, extractApplookupRefs, mergeApplookupRefs, resolveApplookupRef } from '@/config/form-enhancements/types';
+import { applyFieldOrder, flattenFieldOrder, applyDefaults, evalComputed, numberInputProps, clampNumberValue, classifyComputed, extractApplookupRefs, mergeApplookupRefs, resolveApplookupRef, dialogLabel, dropHidden } from '@/config/form-enhancements/types';
 import { formEnhancements, computedDeps, computedApplookupRefs } from '@/config/form-enhancements/Skateparks';
 import { AttachmentsSection } from '@/components/AttachmentsSection';
 import { requiredMessage } from '@/lib/journey/messages';
@@ -52,6 +52,10 @@ interface SkateparksDialogProps {
   enablePhotoScan?: boolean;
   enablePhotoLocation?: boolean;
 }
+// no lookup or reference field: a prefill needs no shape repair
+function normalizeDefaults(values: Record<string, unknown>): Record<string, unknown> {
+  return values;
+}
 
 export function SkateparksDialog({ open, onClose, onSubmit, defaultValues, recordId, enablePhotoScan = true, enablePhotoLocation = true }: SkateparksDialogProps) {
   const [fields, setFields] = useState<Partial<Skateparks['fields']>>({});
@@ -70,6 +74,7 @@ export function SkateparksDialog({ open, onClose, onSubmit, defaultValues, recor
   }, [fields, normalizedDefaults]);
   // Fields the plan assigns to a tool (empty without a plan).
   const SYSTEM_ASSIGNED: string[] = [];
+  const PLAN_CREATE_PRESETS: Partial<CreateSkateparks> = {};
   const [showErrors, setShowErrors] = useState(false);
   const REQUIRED_FIELDS = ['parkname'] as const;
   const missingRequired = REQUIRED_FIELDS.filter(k => {
@@ -125,7 +130,7 @@ export function SkateparksDialog({ open, onClose, onSubmit, defaultValues, recor
 
   useEffect(() => {
     if (open) {
-      setFields(applyDefaults(normalizedDefaults ?? {}, formEnhancements.defaults) as Partial<Skateparks['fields']>);
+      setFields(applyDefaults({ ...(recordId ? {} : normalizeDefaults(PLAN_CREATE_PRESETS)), ...(normalizedDefaults ?? {}) }, formEnhancements.defaults) as Partial<Skateparks['fields']>);
       setPreview(null);
       setScanSuccess(false);
       setAiText('');
@@ -373,17 +378,21 @@ export function SkateparksDialog({ open, onClose, onSubmit, defaultValues, recor
     }
   }, []);
 
-  const DIALOG_INTENT = defaultValues
-    ? t('edit_entity', { entity: appLabel('skateparks') })
-    : t('new_entity', { entity: appLabel('skateparks') });
+  // EDIT is a record, not a prefill: openCreate(defaults) used to read „bearbeiten“
+  // (acceptance 4, L-42) because the title keyed on defaultValues
+  const DIALOG_INTENT = recordId
+    ? (formEnhancements.title?.edit ?? t('edit_entity', { entity: appLabel('skateparks') }))
+    : (formEnhancements.title?.create ?? t('new_entity', { entity: appLabel('skateparks') }));
+  // the dialog's word for a field — the config may rename it (S-3)
+  const labelFor = (k: string) => dialogLabel(formEnhancements, k, fieldLabel('skateparks', k));
 
   const fieldBlocks: Record<string, React.ReactNode> = {
     'parkname': (
       <div key="parkname" className="space-y-1.5">
-        <Label htmlFor="parkname">{fieldLabel('skateparks', 'parkname')} <span className="text-destructive" aria-hidden="true">*</span></Label>
+        <Label htmlFor="parkname">{labelFor('parkname')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <Input
           id="parkname"
-          placeholder="z. B. Skatepark Westend"
+          placeholder=""
           value={fields.parkname ?? ''}
           onChange={e => setFields(f => ({ ...f, parkname: e.target.value }))}
           required
@@ -395,10 +404,10 @@ export function SkateparksDialog({ open, onClose, onSubmit, defaultValues, recor
     ),
     'strasse': (
       <div key="strasse" className="space-y-1.5">
-        <Label htmlFor="strasse">{fieldLabel('skateparks', 'strasse')}</Label>
+        <Label htmlFor="strasse">{labelFor('strasse')}</Label>
         <Input
           id="strasse"
-          placeholder="z. B. Parkstraße"
+          placeholder=""
           value={fields.strasse ?? ''}
           onChange={e => onAddressFieldChange("strasse", e.target.value)}
         />
@@ -406,10 +415,10 @@ export function SkateparksDialog({ open, onClose, onSubmit, defaultValues, recor
     ),
     'hausnummer': (
       <div key="hausnummer" className="space-y-1.5">
-        <Label htmlFor="hausnummer">{fieldLabel('skateparks', 'hausnummer')}</Label>
+        <Label htmlFor="hausnummer">{labelFor('hausnummer')}</Label>
         <Input
           id="hausnummer"
-          placeholder="z. B. 12a"
+          placeholder=""
           value={fields.hausnummer ?? ''}
           onChange={e => onAddressFieldChange("hausnummer", e.target.value)}
         />
@@ -417,10 +426,10 @@ export function SkateparksDialog({ open, onClose, onSubmit, defaultValues, recor
     ),
     'plz': (
       <div key="plz" className="space-y-1.5">
-        <Label htmlFor="plz">{fieldLabel('skateparks', 'plz')}</Label>
+        <Label htmlFor="plz">{labelFor('plz')}</Label>
         <Input
           id="plz"
-          placeholder="z. B. 80331"
+          placeholder=""
           value={fields.plz ?? ''}
           onChange={e => onAddressFieldChange("plz", e.target.value)}
         />
@@ -428,10 +437,10 @@ export function SkateparksDialog({ open, onClose, onSubmit, defaultValues, recor
     ),
     'ort': (
       <div key="ort" className="space-y-1.5">
-        <Label htmlFor="ort">{fieldLabel('skateparks', 'ort')}</Label>
+        <Label htmlFor="ort">{labelFor('ort')}</Label>
         <Input
           id="ort"
-          placeholder="z. B. München"
+          placeholder=""
           value={fields.ort ?? ''}
           onChange={e => onAddressFieldChange("ort", e.target.value)}
         />
@@ -439,7 +448,7 @@ export function SkateparksDialog({ open, onClose, onSubmit, defaultValues, recor
     ),
     'standort': (
       <div key="standort" className="space-y-1.5">
-        <Label htmlFor="standort">{fieldLabel('skateparks', 'standort')}</Label>
+        <Label htmlFor="standort">{labelFor('standort')}</Label>
         <div className="space-y-3">
           <Button type="button" variant="outline" className="w-full max-sm:h-11" disabled={locating} onClick={() => geoLocate("standort")}>
             {locating ? <IconLoader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <IconCrosshair className="h-4 w-4 mr-1.5" />}
@@ -497,10 +506,10 @@ export function SkateparksDialog({ open, onClose, onSubmit, defaultValues, recor
     ),
     'oeffnungszeiten': (
       <div key="oeffnungszeiten" className="space-y-1.5">
-        <Label htmlFor="oeffnungszeiten">{fieldLabel('skateparks', 'oeffnungszeiten')}</Label>
+        <Label htmlFor="oeffnungszeiten">{labelFor('oeffnungszeiten')}</Label>
         <Input
           id="oeffnungszeiten"
-          placeholder="Eine Zeit pro Zeile"
+          placeholder=""
           value={fields.oeffnungszeiten ?? ''}
           onChange={e => setFields(f => ({ ...f, oeffnungszeiten: e.target.value }))}
         />
@@ -508,10 +517,10 @@ export function SkateparksDialog({ open, onClose, onSubmit, defaultValues, recor
     ),
     'ansprechperson': (
       <div key="ansprechperson" className="space-y-1.5">
-        <Label htmlFor="ansprechperson">{fieldLabel('skateparks', 'ansprechperson')}</Label>
+        <Label htmlFor="ansprechperson">{labelFor('ansprechperson')}</Label>
         <Input
           id="ansprechperson"
-          placeholder="z. B. Max Mustermann"
+          placeholder=""
           value={fields.ansprechperson ?? ''}
           onChange={e => setFields(f => ({ ...f, ansprechperson: e.target.value }))}
         />
@@ -519,10 +528,10 @@ export function SkateparksDialog({ open, onClose, onSubmit, defaultValues, recor
     ),
     'bemerkungen': (
       <div key="bemerkungen" className="space-y-1.5">
-        <Label htmlFor="bemerkungen">{fieldLabel('skateparks', 'bemerkungen')}</Label>
+        <Label htmlFor="bemerkungen">{labelFor('bemerkungen')}</Label>
         <Textarea
           id="bemerkungen"
-          placeholder="Was sollte man wissen?"
+          placeholder=""
           value={fields.bemerkungen ?? ''}
           onChange={e => setFields(f => ({ ...f, bemerkungen: e.target.value }))}
           rows={3}
@@ -530,7 +539,15 @@ export function SkateparksDialog({ open, onClose, onSubmit, defaultValues, recor
       </div>
     ),
   };
-  const orderedFields = applyFieldOrder(Object.keys(fieldBlocks), formEnhancements.fieldOrder);
+  // Fields this dialog never shows: the config's `hidden` and the fields the
+  // OVERVIEW changes with its own button (plan.dashboard.writes, how: button —
+  // a control, not a form value; S-3). A required field stays visible.
+  const DASHBOARD_BUTTON_FIELDS: string[] = [];
+  const ALWAYS_SHOWN: string[] = ['parkname'];
+  // the values the plan's create flow sets itself (fixed:…): preset on create and
+  // not asked — the dialog is the record's door, the flow's rule still holds (S-12)
+  const HIDDEN = new Set<string>([...(formEnhancements.hidden ?? []), ...DASHBOARD_BUTTON_FIELDS, ...(recordId ? [] : Object.keys(PLAN_CREATE_PRESETS))].filter(k => !ALWAYS_SHOWN.includes(k)));
+  const orderedFields = dropHidden(applyFieldOrder(Object.keys(fieldBlocks), formEnhancements.fieldOrder), HIDDEN);
   const orderedFieldsKey = orderedFields.map((it) => typeof it === 'string' ? it : it.row.join('+')).join(',');
 
   // Render-Modell für Computed-Felder:
@@ -671,7 +688,7 @@ export function SkateparksDialog({ open, onClose, onSubmit, defaultValues, recor
                 ${scanning
                   ? 'border-primary/40 bg-primary/5'
                   : scanSuccess
-                    ? 'border-green-500/40 bg-green-50/50 dark:bg-green-950/20'
+                    ? 'border-success/40 bg-success/5'
                     : dragOver
                       ? 'border-primary bg-primary/10 scale-[1.01]'
                       : 'border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/50'
@@ -690,11 +707,11 @@ export function SkateparksDialog({ open, onClose, onSubmit, defaultValues, recor
                 </div>
               ) : scanSuccess ? (
                 <div className="flex flex-col items-center justify-center py-8 gap-3">
-                  <div className="h-14 w-14 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
-                    <IconCircleCheck className="h-7 w-7 text-green-600 dark:text-green-400" />
+                  <div className="h-14 w-14 rounded-full bg-success/10 flex items-center justify-center">
+                    <IconCircleCheck className="h-7 w-7 text-success" />
                   </div>
                   <div className="text-center">
-                    <p className="text-sm font-medium text-green-700 dark:text-green-400">{t('scan_success')}</p>
+                    <p className="text-sm font-medium text-success">{t('scan_success')}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">{t('scan_success_sub')}</p>
                   </div>
                 </div>
@@ -811,7 +828,7 @@ export function SkateparksDialog({ open, onClose, onSubmit, defaultValues, recor
                 if (SYSTEM_ASSIGNED.includes(k) && !recordId) {
                   return (
                     <div key={k} className="space-y-1.5 min-w-0">
-                      <Label>{fieldLabel('skateparks', k)}</Label>
+                      <Label>{labelFor(k)}</Label>
                       <p className="text-sm text-muted-foreground">{t('assigned_by_system')}</p>
                     </div>
                   );

@@ -1,8 +1,8 @@
 /**
  * useVerleihAnlegenFlow — the plumbing of the flow « Verleih anlegen », generated from the plan.
  *
- * Writes `kunden` (only when the person fills it): asks `kunde_firstname`, `kunde_lastname`, `geburtsdatum`, `email`, `telefon`, `instagram_profil`, `schutzausruestung`.
-Writes `verleihvorgaenge`: asks `kunde`, `skateboard`, `ausleihdatum`, `geplante_rueckgabe`, `kaution`; sets `status` itself; links `kunde` ← the created `kunden`.
+ * Writes `kunden` (only when the person fills it): asks `email`, `telefon`, `geburtsdatum`, `kunde_lastname`, `kunde_firstname`, `instagram_profil`, `schutzausruestung`.
+Writes `verleihvorgaenge`: asks `kunde`, `kaution`, `skateboard`, `ausleihdatum`, `geplante_rueckgabe`; sets `status` itself; links `kunde` ← the created `kunden`.
  * The hook OWNS: the form(s) with exactly these fields and the plan's required
  * ingredients, one record search per picked field (columns and filter from
  * the plan), and the submit plan with its fixed and derived values. A page
@@ -17,35 +17,41 @@ Writes `verleihvorgaenge`: asks `kunde`, `skateboard`, `ausleihdatum`, `geplante
  *   messages  the sentence for an empty required field, per field
  *
  *   const flow = useVerleihAnlegenFlow({
- *     steps: { kunde: 1, skateboard: 2, kunde_firstname: 3, kunde_lastname: 3, geburtsdatum: 3, email: 3, telefon: 3, instagram_profil: 3, schutzausruestung: 3, ausleihdatum: 3, geplante_rueckgabe: 3, kaution: 3 },
+ *     steps: { kunde: 1, skateboard: 2, email: 3, telefon: 3, geburtsdatum: 3, kunde_lastname: 3, kunde_firstname: 3, instagram_profil: 3, schutzausruestung: 3, kaution: 3, ausleihdatum: 3, geplante_rueckgabe: 3 },
  *     items: { kunde: r => ({ id: r.id, title: fieldText(r, 'kunde_firstname') }) },
  *   });
  *   <IntentWizardShell forms={flow.forms} draftKey={flow.draftKey} …>
  *     <EntitySelectStep {...flow.picks.kunde.select} {...flow.pick('kunde')} />
  *     <EntitySelectStep {...flow.picks.skateboard.select} {...flow.pick('skateboard')} />
- *     <Bound form={flow.forms.kunden} name="kunde_firstname" />
- *     <Bound form={flow.forms.kunden} name="kunde_lastname" />
- *     <Bound form={flow.forms.kunden} name="geburtsdatum" />
  *     <Bound form={flow.forms.kunden} name="email" />
  *     <Bound form={flow.forms.kunden} name="telefon" />
+ *     <Bound form={flow.forms.kunden} name="geburtsdatum" />
+ *     <Bound form={flow.forms.kunden} name="kunde_lastname" />
+ *     <Bound form={flow.forms.kunden} name="kunde_firstname" />
  *     <Bound form={flow.forms.kunden} name="instagram_profil" />
  *     <Bound form={flow.forms.kunden} name="schutzausruestung" />
+ *     <Bound form={flow.forms.verleihvorgaenge} name="kaution" />
  *     <Bound form={flow.forms.verleihvorgaenge} name="ausleihdatum" />
  *     <Bound form={flow.forms.verleihvorgaenge} name="geplante_rueckgabe" />
- *     <Bound form={flow.forms.verleihvorgaenge} name="kaution" />
  *     <StepNav onNext={() => flow.validateStep(n)} />
  *     {!flow.submit.done && <SummaryStep forms={flow.formList} submit={flow.submit} />}
  *     {flow.submit.result && <SuccessStep result={flow.submit.result} forms={flow.formList} submit={flow.submit} />}
  *   </IntentWizardShell>
  */
+import { useEffect, useRef, useState } from 'react';
+import { readJourneyExtra, writeJourneyExtra } from '@/lib/journey/draft';
+import { DOOR_PARENTS, nounOne } from '@/config/plan';
+import { syncDoorsAfterWrite } from '@/lib/publicDoors';
 import {
   useStepForm, useJourneySubmit, useRecordSearch,
   fieldText, fieldLookup, fieldLookups, fieldNumber, fieldDate, fieldRef,
-  todayIso, nowIso, isEmptyValue, policyFixedValue, withPickPolicy, usePolicyVersion,
-  type StepForm, type JourneyRecord, type RefContext, type SelectItemLike, type FormValues, type PlanStep, type SummaryItem,} from '@/lib/journey';
+  todayIso, nowIso, isEmptyValue, policyFixedValue, withPickPolicy, usePolicyVersion,  type StepForm, type JourneyRecord, type RefContext, type SelectItemLike, type FormValues, type PlanStep, type PlanContext, type SummaryItem,} from '@/lib/journey';
 import { servicePort } from '@/services/journeyPort';
+import { readOnly } from '@/lib/journey/port';
 import { pickHint, whereSentence, type PickWhere } from '@/lib/journey/policy';
 import { labelOf, optionsOf, type EntityKey } from '@/lib/journey/rules';
+import { entityLabel } from '@/lib/journey/rules';
+
 export type VerleihAnlegenFieldKey = 'ausleihdatum' | 'email' | 'geburtsdatum' | 'geplante_rueckgabe' | 'instagram_profil' | 'kaution' | 'kunde' | 'kunde_firstname' | 'kunde_lastname' | 'schutzausruestung' | 'skateboard' | 'telefon';
 
 export interface VerleihAnlegenForms {
@@ -66,9 +72,21 @@ export interface VerleihAnlegenFlowOptions {
     kunde?: (record: JourneyRecord, ctx: RefContext) => SelectItemLike;
     skateboard?: (record: JourneyRecord, ctx: RefContext) => SelectItemLike;
   };
+  /** A page-side narrowing per pick, on top of the plan's filter (J-3): the
+   *  questions of the picked event, the open ones — `r => fieldRef(r, 'veranstaltung') === eventId`. */
+  where?: {
+    kunde?: (record: JourneyRecord) => boolean;
+    skateboard?: (record: JourneyRecord) => boolean;
+  };
+  /** The plan's checks BEFORE the write (custom-block spec, step 2: they had no way into the send — the page may
+   *  not call useJourneySubmit next to its hook): fresh reads, the sentence that refuses, or null. */
+  check?: (ctx: PlanContext) => Promise<string | null | undefined> | string | null | undefined;
 }
 
 const DEFAULT_STEPS: Record<string, number> = {"ausleihdatum": 3, "email": 3, "geburtsdatum": 3, "geplante_rueckgabe": 3, "instagram_profil": 3, "kaution": 3, "kunde": 1, "kunde_firstname": 3, "kunde_lastname": 3, "schutzausruestung": 3, "skateboard": 2, "telefon": 3};
+/** The door a page of this flow reads through — one stable object, no write on it. */
+const flowReadPort = readOnly(servicePort);
+
 export const VERLEIHANLEGEN_REVIEW_STEP = 4;
 
 function fromPick<T>(pick: { recordOf(id: string): JourneyRecord | undefined }, form: StepForm, field: string, read: (r: JourneyRecord) => T): T | undefined {
@@ -76,10 +94,11 @@ function fromPick<T>(pick: { recordOf(id: string): JourneyRecord | undefined }, 
   const rec = typeof id === 'string' && id ? pick.recordOf(id) : undefined;
   return rec ? read(rec) : undefined;
 }
+// local calendar day — the ISO-string of a Date is UTC and flips the date in the evening (J-7)
 function isoDaysFromToday(days: number): string {
   const d = new Date();
   d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 // Returns T, not Partial<T>: a Record's index signature is already "maybe
@@ -100,22 +119,23 @@ function hasValues(form: StepForm): boolean {
 export function useVerleihAnlegenFlow(options: VerleihAnlegenFlowOptions = {}) {
   const steps = { ...DEFAULT_STEPS, ...(options.steps ?? {}) } as Record<string, number>;
   const kunden = useStepForm('kunden', {
-    fields: ["kunde_firstname", "kunde_lastname", "geburtsdatum", "email", "telefon", "instagram_profil", "schutzausruestung"],
-    steps: only(steps, ["kunde_firstname", "kunde_lastname", "geburtsdatum", "email", "telefon", "instagram_profil", "schutzausruestung"]) as Record<string, number>,
-    initial: only(options.initial as FormValues | undefined, ["kunde_firstname", "kunde_lastname", "geburtsdatum", "email", "telefon", "instagram_profil", "schutzausruestung"]),
-    messages: only(options.messages as Record<string, string> | undefined, ["kunde_firstname", "kunde_lastname", "geburtsdatum", "email", "telefon", "instagram_profil", "schutzausruestung"]),
+    fields: ["email", "telefon", "geburtsdatum", "kunde_lastname", "kunde_firstname", "instagram_profil", "schutzausruestung"],
+    steps: only(steps, ["email", "telefon", "geburtsdatum", "kunde_lastname", "kunde_firstname", "instagram_profil", "schutzausruestung"]) as Record<string, number>,
+    initial: only(options.initial as FormValues | undefined, ["email", "telefon", "geburtsdatum", "kunde_lastname", "kunde_firstname", "instagram_profil", "schutzausruestung"]),
+    messages: only(options.messages as Record<string, string> | undefined, ["email", "telefon", "geburtsdatum", "kunde_lastname", "kunde_firstname", "instagram_profil", "schutzausruestung"]),
   });
   const verleihvorgaenge = useStepForm('verleihvorgaenge', {
-    fields: ["kunde", "skateboard", "ausleihdatum", "geplante_rueckgabe", "kaution"],
-    steps: only(steps, ["kunde", "skateboard", "ausleihdatum", "geplante_rueckgabe", "kaution"]) as Record<string, number>,
+    fields: ["kunde", "kaution", "skateboard", "ausleihdatum", "geplante_rueckgabe"],
+    steps: only(steps, ["kunde", "kaution", "skateboard", "ausleihdatum", "geplante_rueckgabe"]) as Record<string, number>,
     // the plan builds a value from these — required here, whatever the app's base view says
     required: { ausleihdatum: true, geplante_rueckgabe: true, skateboard: true },
-    initial: only(options.initial as FormValues | undefined, ["kunde", "skateboard", "ausleihdatum", "geplante_rueckgabe", "kaution"]),
-    messages: only(options.messages as Record<string, string> | undefined, ["kunde", "skateboard", "ausleihdatum", "geplante_rueckgabe", "kaution"]),
+    initial: only(options.initial as FormValues | undefined, ["kunde", "kaution", "skateboard", "ausleihdatum", "geplante_rueckgabe"]),
+    messages: only(options.messages as Record<string, string> | undefined, ["kunde", "kaution", "skateboard", "ausleihdatum", "geplante_rueckgabe"]),
   });
   const forms: VerleihAnlegenForms = { kunden, verleihvorgaenge };
+  // the editor of a list is not a record of its own: the review and the success
+  // page read the entries (PlanStep.review), never the half-filled editor
   const formList: StepForm[] = [kunden, verleihvorgaenge];
-
   // The owner's rules after the build (intent-policies.json): a fixed value
   // for a field this flow sets itself, a narrower or wider pick — read at
   // render time, so a change works on the running application.
@@ -123,13 +143,16 @@ export function useVerleihAnlegenFlow(options: VerleihAnlegenFlowOptions = {}) {
   const searches = {
     kunde: useRecordSearch(servicePort, 'kunden', withPickPolicy('kunde', {
       searchFields: ["kunde_firstname", "kunde_lastname", "email", "telefon"] as never,
+      where: options.where?.kunde,
       toItem: options.items?.kunde as never,
+      claim: 'verleihvorgaenge.kunde',
     })),
     skateboard: useRecordSearch(servicePort, 'skateboards', withPickPolicy('skateboard', {
       searchFields: ["bezeichnung", "marke"] as never,
       filter: "r.v_verfuegbar == True and r.v_zustand != 'reparaturbeduerftig'",
-      where: (r: JourneyRecord) => r.fields["verfuegbar"] === true && (fieldLookup(r, "zustand")?.key ?? null) !== "reparaturbeduerftig",
+      where: (r: JourneyRecord) => (r.fields["verfuegbar"] === true && (fieldLookup(r, "zustand")?.key ?? null) !== "reparaturbeduerftig") && (options.where?.skateboard?.(r) ?? true),
       toItem: options.items?.skateboard as never,
+      claim: 'verleihvorgaenge.skateboard',
     })),
   };
   // Whether a pick offers „Neu anlegen“ is the plan's call: off for the record
@@ -154,9 +177,9 @@ export function useVerleihAnlegenFlow(options: VerleihAnlegenFlowOptions = {}) {
   const kundenFilled = hasValues(kunden);
   const plan: PlanStep[] = [
     ...(kundenFilled ? [{
-      key: 'kunden', entity: 'kunden', form: kunden,    } as PlanStep] : []),
+      key: 'kunden', entity: 'kunden', form: kunden, label: nounOne('kunden', entityLabel('kunden')),    } as PlanStep] : []),
     {
-      key: 'verleihvorgaenge', entity: 'verleihvorgaenge', form: verleihvorgaenge, primary: true,      needs: [kundenFilled ? 'kunden' : null].filter((x): x is string => !!x),
+      key: 'verleihvorgaenge', entity: 'verleihvorgaenge', form: verleihvorgaenge, label: nounOne('verleihvorgaenge', entityLabel('verleihvorgaenge')), primary: true,      needs: [kundenFilled ? 'kunden' : null].filter((x): x is string => !!x),
       link: { ...(kundenFilled ? { kunde: 'kunden' } : {}) },
 
       values: (): FormValues => ({
@@ -168,18 +191,88 @@ export function useVerleihAnlegenFlow(options: VerleihAnlegenFlowOptions = {}) {
     },
   ];
 
-  const submit = useJourneySubmit(servicePort, plan, { draftKey: 'verleih-anlegen' });
+  const submit = useJourneySubmit(servicePort, plan, { draftKey: 'verleih-anlegen', ...(options.check ? { check: options.check } : {}), onSuccess: (r) => {
+    // EF-51: a created or changed parent record keeps its pair of doors in step (made, closed, reopened)
+    for (const [k, rec] of Object.entries(r.records)) {
+      const ent = plan.find(s => s.key === k)?.entity;
+      if (ent && Object.values(DOOR_PARENTS).some(d => d.entity === ent)) void syncDoorsAfterWrite(ent, rec.id, rec.fields);
+    }
+  } });
+
+  // A typed field the plan prefills from the picked record (`user:from_pick`),
+  // still the person's to change: filled once, only while empty (PV-12)
+  const prefillFrom = (pickKey: string, rec: JourneyRecord) => {
+    void pickKey; void rec;
+  };
+
+  // Opened with `?<field>=<value>` for a field this flow asks — a dashboard
+  // link that pre-picks the event, a form that hands the question on (J-2):
+  // a typed field takes the value while it is empty (a draft wins), a pick
+  // loads the record, takes it into the pick and selects it WITH its name.
+  // `initial` with a bare record id gets its name the same way.
+  const [linkedParams] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] ?? ''));
+  useEffect(() => {
+    let on = true;
+    const coerce = (form: StepForm, key: string, raw: string): unknown => {
+      const kind = form.rules[key]?.kind;
+      if (kind === 'number') { const n = Number(raw); return Number.isFinite(n) ? n : raw; }
+      if (kind === 'bool') return raw === 'true' || raw === '1' || raw === 'ja';
+      return raw;
+    };
+    { const v = linkedParams.get('email'); if (v !== null && isEmptyValue(kunden.get('email'))) (kunden.set as (k: string, v: unknown) => void)('email', coerce(kunden, 'email', v)); }
+    { const v = linkedParams.get('telefon'); if (v !== null && isEmptyValue(kunden.get('telefon'))) (kunden.set as (k: string, v: unknown) => void)('telefon', coerce(kunden, 'telefon', v)); }
+    { const v = linkedParams.get('geburtsdatum'); if (v !== null && isEmptyValue(kunden.get('geburtsdatum'))) (kunden.set as (k: string, v: unknown) => void)('geburtsdatum', coerce(kunden, 'geburtsdatum', v)); }
+    { const v = linkedParams.get('kunde_lastname'); if (v !== null && isEmptyValue(kunden.get('kunde_lastname'))) (kunden.set as (k: string, v: unknown) => void)('kunde_lastname', coerce(kunden, 'kunde_lastname', v)); }
+    { const v = linkedParams.get('kunde_firstname'); if (v !== null && isEmptyValue(kunden.get('kunde_firstname'))) (kunden.set as (k: string, v: unknown) => void)('kunde_firstname', coerce(kunden, 'kunde_firstname', v)); }
+    { const v = linkedParams.get('instagram_profil'); if (v !== null && isEmptyValue(kunden.get('instagram_profil'))) (kunden.set as (k: string, v: unknown) => void)('instagram_profil', coerce(kunden, 'instagram_profil', v)); }
+    { const v = linkedParams.get('schutzausruestung'); if (v !== null && isEmptyValue(kunden.get('schutzausruestung'))) (kunden.set as (k: string, v: unknown) => void)('schutzausruestung', coerce(kunden, 'schutzausruestung', v)); }
+    { const v = linkedParams.get('kaution'); if (v !== null && isEmptyValue(verleihvorgaenge.get('kaution'))) (verleihvorgaenge.set as (k: string, v: unknown) => void)('kaution', coerce(verleihvorgaenge, 'kaution', v)); }
+    { const v = linkedParams.get('ausleihdatum'); if (v !== null && isEmptyValue(verleihvorgaenge.get('ausleihdatum'))) (verleihvorgaenge.set as (k: string, v: unknown) => void)('ausleihdatum', coerce(verleihvorgaenge, 'ausleihdatum', v)); }
+    { const v = linkedParams.get('geplante_rueckgabe'); if (v !== null && isEmptyValue(verleihvorgaenge.get('geplante_rueckgabe'))) (verleihvorgaenge.set as (k: string, v: unknown) => void)('geplante_rueckgabe', coerce(verleihvorgaenge, 'geplante_rueckgabe', v)); }
+    {
+      const cur = forms.verleihvorgaenge.get('kunde');
+      const fromLink = linkedParams.get('kunde');
+      const unnamed = typeof cur === 'string' && cur !== '' && !forms.verleihvorgaenge.labels[cur] ? cur : null;
+      const id = fromLink && isEmptyValue(cur) ? fromLink : unnamed;
+      if (id) void servicePort.get('kunden', id).then(rec => {
+        if (!on || !rec) return;
+        picks.kunde.adopt(rec);
+        const name = picks.kunde.labelOf(rec.id) ?? rec.id;
+        (forms.verleihvorgaenge.set as (k: string, v: unknown, l?: string) => void)('kunde', rec.id, name);
+        prefillFrom('kunde', rec);
+      }).catch(() => undefined);
+    }
+    {
+      const cur = forms.verleihvorgaenge.get('skateboard');
+      const fromLink = linkedParams.get('skateboard');
+      const unnamed = typeof cur === 'string' && cur !== '' && !forms.verleihvorgaenge.labels[cur] ? cur : null;
+      const id = fromLink && isEmptyValue(cur) ? fromLink : unnamed;
+      if (id) void servicePort.get('skateboards', id).then(rec => {
+        if (!on || !rec) return;
+        picks.skateboard.adopt(rec);
+        const name = picks.skateboard.labelOf(rec.id) ?? rec.id;
+        (forms.verleihvorgaenge.set as (k: string, v: unknown, l?: string) => void)('skateboard', rec.id, name);
+        prefillFrom('skateboard', rec);
+      }).catch(() => undefined);
+    }
+    return () => { on = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per link
+  }, []);
 
   /** Props for a single-record pick step: {...flow.picks.x.select} {...flow.pick('x')} */
   const pick = (field: VerleihAnlegenFieldKey) => {
     const owner = formList.find(f => f.keys.includes(field)) ?? formList[0];
-    const search = (picks as Record<string, { labelOf(id: string): string | undefined }>)[field];
+    const search = (picks as Record<string, { labelOf(id: string): string | undefined; recordOf?(id: string): JourneyRecord | undefined }>)[field];
     return {
       selectedId: (typeof owner.get(field) === 'string' ? (owner.get(field) as string) : null) || null,
       // `field as never` collapsed the conditional SetArgs<E, never> to never and
       // no argument was assignable any more (tsc, live 23.09.2026); widen `set`
       // itself instead — the label stays a required third argument.
-      onSelect: (id: string) => (owner.set as (k: string, v: unknown, l?: string) => void)(field, id, search?.labelOf(id)),
+      onSelect: (id: string) => {
+        (owner.set as (k: string, v: unknown, l?: string) => void)(field, id, search?.labelOf(id));
+        const rec = search?.recordOf?.(id);
+        if (rec) prefillFrom(field, rec);
+      },
     };
   };
   /** Props for a multi-record pick step: {...flow.picks.x.select} {...flow.pickMany('x')} */
@@ -195,16 +288,16 @@ export function useVerleihAnlegenFlow(options: VerleihAnlegenFlowOptions = {}) {
 
   return {
     slug: 'verleih-anlegen' as const,
-    draftKey: 'verleih-anlegen' as const,
-    entity: 'verleihvorgaenge' as const,
+    draftKey: 'verleih-anlegen' as const,    entity: 'verleihvorgaenge' as const,
     form: verleihvorgaenge,
     forms, formList, picks, submit, steps,    reviewStep: VERLEIHANLEGEN_REVIEW_STEP,
-    pick, pickMany, validateStep, reset,
-    // the door the hook reads through — for what it does not own: availability
+    pick, pickMany, validateStep, reset,    // the door the hook reads through — for what it does not own: availability
     // (useOccupancy(flow.port, …)), a count (useRecordCount(flow.port, …)). A page
     // importing servicePort next to the hook fails gate 3 (fewo 05.10.2026: the
     // gate taught useOccupancy(servicePort, …) and forbade servicePort at once)
-    port: servicePort,
+    // READ ONLY (list, count, get): the hook's submit plan is the one way this flow
+    // writes — `flow.port.create` / `.update` do not exist, in the type or at runtime.
+    port: flowReadPort,
   };
 }
 

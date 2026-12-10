@@ -70,6 +70,8 @@ import { t, appLabel } from '@/i18n';
 import { undoToast } from '@/lib/polish';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from 'sonner';
+import { syncDoorsAfterWrite } from '@/lib/publicDoors';
+import { displayNameOf, displayPart } from '@/lib/journey/rules';
 import { formatDate } from '@/lib/formatters';
 
 // The overlay union — one branch per entity, `record` typed the way the data
@@ -86,7 +88,8 @@ export type EntityCrudData = ReturnType<typeof useDashboardData>;
 
 export interface EntityCrudOptions {
   /** Per-type overlay footer — the record's next workflow step. */
-  footer?: (top: OverlayItem) => ReactNode | { label: ReactNode; onClick: () => void } | undefined;
+  /** The action may return a sentence — the reason the step was NOT taken; the overlay shows it under the button. */
+  footer?: (top: OverlayItem) => ReactNode | { label: ReactNode; onClick: () => void | string | Promise<void | string> } | undefined;
   placement?: 'side' | 'center';
   size?: 'sm' | 'md' | 'lg' | 'xl';
 }
@@ -150,9 +153,13 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
         data.setSkateboards(list => list.map(r => (r.record_id === prev.record_id ? prev : r)));
         try { await LivingAppsService.updateSkateboard(prev.record_id, prev.fields); } catch { data.fetchAll(); }
       });
+      void syncDoorsAfterWrite('skateboards', editing.record_id, fields as Record<string, unknown>);
     } else {
-      await LivingAppsService.createSkateboard(fields);
+      const made = await LivingAppsService.createSkateboard(fields);
       undoToast(`${appLabel('skateboards')} — ${t('crud_created')}`);
+      // EF-51: a new parent record gets its pair of doors right away (the record's own link)
+      const madeId = (made as { id?: string; record_id?: string } | undefined)?.id ?? (made as { record_id?: string } | undefined)?.record_id;
+      if (madeId) void syncDoorsAfterWrite('skateboards', madeId, fields as Record<string, unknown>).then(r => { if (!r.ok) toast.error(r.message ? `${t('door_failed')}: ${r.message}` : t('door_failed_later')); });
       data.fetchAll();
     }
   }
@@ -177,9 +184,13 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
         data.setKunden(list => list.map(r => (r.record_id === prev.record_id ? prev : r)));
         try { await LivingAppsService.updateKundenEntry(prev.record_id, prev.fields); } catch { data.fetchAll(); }
       });
+      void syncDoorsAfterWrite('kunden', editing.record_id, fields as Record<string, unknown>);
     } else {
-      await LivingAppsService.createKundenEntry(fields);
+      const made = await LivingAppsService.createKundenEntry(fields);
       undoToast(`${appLabel('kunden')} — ${t('crud_created')}`);
+      // EF-51: a new parent record gets its pair of doors right away (the record's own link)
+      const madeId = (made as { id?: string; record_id?: string } | undefined)?.id ?? (made as { record_id?: string } | undefined)?.record_id;
+      if (madeId) void syncDoorsAfterWrite('kunden', madeId, fields as Record<string, unknown>).then(r => { if (!r.ok) toast.error(r.message ? `${t('door_failed')}: ${r.message}` : t('door_failed_later')); });
       data.fetchAll();
     }
   }
@@ -206,9 +217,13 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
         data.setVerleihvorgaenge(list => list.map(r => (r.record_id === prev.record_id ? prev : r)));
         try { await LivingAppsService.updateVerleihvorgaengeEntry(prev.record_id, prev.fields); } catch { data.fetchAll(); }
       });
+      void syncDoorsAfterWrite('verleihvorgaenge', editing.record_id, fields as Record<string, unknown>);
     } else {
-      await LivingAppsService.createVerleihvorgaengeEntry(fields);
+      const made = await LivingAppsService.createVerleihvorgaengeEntry(fields);
       undoToast(`${appLabel('verleihvorgaenge')} — ${t('crud_created')}`);
+      // EF-51: a new parent record gets its pair of doors right away (the record's own link)
+      const madeId = (made as { id?: string; record_id?: string } | undefined)?.id ?? (made as { record_id?: string } | undefined)?.record_id;
+      if (madeId) void syncDoorsAfterWrite('verleihvorgaenge', madeId, fields as Record<string, unknown>).then(r => { if (!r.ok) toast.error(r.message ? `${t('door_failed')}: ${r.message}` : t('door_failed_later')); });
       data.fetchAll();
     }
   }
@@ -233,9 +248,13 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
         data.setSkateparks(list => list.map(r => (r.record_id === prev.record_id ? prev : r)));
         try { await LivingAppsService.updateSkatepark(prev.record_id, prev.fields); } catch { data.fetchAll(); }
       });
+      void syncDoorsAfterWrite('skateparks', editing.record_id, fields as Record<string, unknown>);
     } else {
-      await LivingAppsService.createSkatepark(fields);
+      const made = await LivingAppsService.createSkatepark(fields);
       undoToast(`${appLabel('skateparks')} — ${t('crud_created')}`);
+      // EF-51: a new parent record gets its pair of doors right away (the record's own link)
+      const madeId = (made as { id?: string; record_id?: string } | undefined)?.id ?? (made as { record_id?: string } | undefined)?.record_id;
+      if (madeId) void syncDoorsAfterWrite('skateparks', madeId, fields as Record<string, unknown>).then(r => { if (!r.ok) toast.error(r.message ? `${t('door_failed')}: ${r.message}` : t('door_failed_later')); });
       data.fetchAll();
     }
   }
@@ -289,7 +308,7 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
           if (top.type === 'skateboards') {
             return (
               <>
-                <RecordHeader title={top.record.fields.bezeichnung ?? appLabel('skateboards')} subtitle={undefined} />
+                <RecordHeader title={displayNameOf('skateboards', top.record.fields as Record<string, unknown>) || appLabel('skateboards')} subtitle={undefined} />
                 <SkateboardsDetails
                   record={top.record}
                   verleihvorgaengeList={data.verleihvorgaenge}
@@ -302,7 +321,7 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
           if (top.type === 'kunden') {
             return (
               <>
-                <RecordHeader title={top.record.fields.kunde_firstname ?? appLabel('kunden')} subtitle={top.record.fields.geburtsdatum ? formatDate(top.record.fields.geburtsdatum) : undefined} />
+                <RecordHeader title={displayNameOf('kunden', top.record.fields as Record<string, unknown>) || appLabel('kunden')} subtitle={top.record.fields.geburtsdatum ? formatDate(top.record.fields.geburtsdatum) : undefined} />
                 <KundenDetails
                   record={top.record}
                   verleihvorgaengeList={data.verleihvorgaenge}
@@ -315,7 +334,7 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
           if (top.type === 'verleihvorgaenge') {
             return (
               <>
-                <RecordHeader title={appLabel('verleihvorgaenge')} subtitle={top.record.fields.ausleihdatum ? formatDate(top.record.fields.ausleihdatum) : undefined} />
+                <RecordHeader title={displayNameOf('verleihvorgaenge', top.record.fields as Record<string, unknown>) || appLabel('verleihvorgaenge')} subtitle={top.record.fields.ausleihdatum ? formatDate(top.record.fields.ausleihdatum) : undefined} />
                 <VerleihvorgaengeDetails
                   record={top.record}
                   kundenList={data.kunden}
@@ -329,7 +348,7 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
           if (top.type === 'skateparks') {
             return (
               <>
-                <RecordHeader title={top.record.fields.parkname ?? appLabel('skateparks')} subtitle={undefined} />
+                <RecordHeader title={displayNameOf('skateparks', top.record.fields as Record<string, unknown>) || appLabel('skateparks')} subtitle={undefined} />
                 <SkateparksDetails
                   record={top.record}
                 />

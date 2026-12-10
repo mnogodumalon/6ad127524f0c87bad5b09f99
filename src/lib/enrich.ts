@@ -1,6 +1,7 @@
 import type { EnrichedVerleihvorgaenge } from '@/types/enriched';
 import type { Kunden, Skateboards, Verleihvorgaenge } from '@/types/app';
 import { extractRecordId } from '@/services/livingAppsService';
+import { displayPart } from '@/lib/journey/rules';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function resolveDisplay(url: unknown, map: Map<string, any>, ...fields: string[]): string {
@@ -9,7 +10,7 @@ function resolveDisplay(url: unknown, map: Map<string, any>, ...fields: string[]
   if (!id) return '';
   const r = map.get(id);
   if (!r) return '';
-  return fields.map(f => String(r.fields[f] ?? '')).join(' ').trim();
+  return fields.map(f => displayPart(r.fields[f])).filter(Boolean).join(' ').trim();
 }
 
 interface VerleihvorgaengeMaps {

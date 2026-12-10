@@ -10,6 +10,18 @@ export type LookupValue = { key: string; label: string };
  *  error messages (a plain primitive alias gets normalized away). */
 export type RecordUrl = string & {};
 export type GeoLocation = { lat: number; long: number; info?: string };
+/** A geo value as the REST API takes it on WRITE: `info` is required there
+ *  (400 illegal_field_value "must contain the key 'info'" without it). A point
+ *  nobody named — the device's position, a map click — is named by its
+ *  coordinates. Every write path calls this (service, public client); anything
+ *  that is not a point passes through untouched. */
+export function geoForWire(v: unknown): unknown {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+  const g = v as { lat?: unknown; long?: unknown; info?: unknown };
+  if (typeof g.lat !== 'number' || typeof g.long !== 'number') return v;
+  if (typeof g.info === 'string' && g.info.trim()) return v;
+  return { ...g, info: `${g.lat.toFixed(5)}, ${g.long.toFixed(5)}` };
+}
 
 export type AttachmentType = 'file' | 'note' | 'url' | 'json';
 export interface Attachment {
@@ -134,11 +146,11 @@ export const APP_IDS = {
 
 export const LOOKUP_OPTIONS: Record<string, Record<string, {key: string, label: string}[]>> = {
   'skateboards': {
-    typ: [{ key: "street", get label() { return lookupLabel('skateboards', 'typ', "street") ?? "Street"; } }, { key: "longboard", get label() { return lookupLabel('skateboards', 'typ', "longboard") ?? "Longboard"; } }, { key: "anfaenger_set", get label() { return lookupLabel('skateboards', 'typ', "anfaenger_set") ?? "Anfänger-Set"; } }, { key: "elektro", get label() { return lookupLabel('skateboards', 'typ', "elektro") ?? "Elektro"; } }, { key: "cruiser", get label() { return lookupLabel('skateboards', 'typ', "cruiser") ?? "Cruiser"; } }],
+    typ: [{ key: "cruiser", get label() { return lookupLabel('skateboards', 'typ', "cruiser") ?? "Cruiser"; } }, { key: "street", get label() { return lookupLabel('skateboards', 'typ', "street") ?? "Street"; } }, { key: "longboard", get label() { return lookupLabel('skateboards', 'typ', "longboard") ?? "Longboard"; } }, { key: "anfaenger_set", get label() { return lookupLabel('skateboards', 'typ', "anfaenger_set") ?? "Anfänger-Set"; } }, { key: "elektro", get label() { return lookupLabel('skateboards', 'typ', "elektro") ?? "Elektro"; } }],
     zustand: [{ key: "neu", get label() { return lookupLabel('skateboards', 'zustand', "neu") ?? "Neu"; } }, { key: "gut", get label() { return lookupLabel('skateboards', 'zustand', "gut") ?? "Gut"; } }, { key: "gebraucht", get label() { return lookupLabel('skateboards', 'zustand', "gebraucht") ?? "Gebraucht"; } }, { key: "reparaturbeduerftig", get label() { return lookupLabel('skateboards', 'zustand', "reparaturbeduerftig") ?? "Reparaturbedürftig"; } }],
   },
   'kunden': {
-    schutzausruestung: [{ key: "knieschoner", get label() { return lookupLabel('kunden', 'schutzausruestung', "knieschoner") ?? "Knieschoner"; } }, { key: "ellbogenschoner", get label() { return lookupLabel('kunden', 'schutzausruestung', "ellbogenschoner") ?? "Ellbogenschoner"; } }, { key: "handgelenkschoner", get label() { return lookupLabel('kunden', 'schutzausruestung', "handgelenkschoner") ?? "Handgelenkschoner"; } }, { key: "helm", get label() { return lookupLabel('kunden', 'schutzausruestung', "helm") ?? "Helm"; } }],
+    schutzausruestung: [{ key: "helm", get label() { return lookupLabel('kunden', 'schutzausruestung', "helm") ?? "Helm"; } }, { key: "knieschoner", get label() { return lookupLabel('kunden', 'schutzausruestung', "knieschoner") ?? "Knieschoner"; } }, { key: "ellbogenschoner", get label() { return lookupLabel('kunden', 'schutzausruestung', "ellbogenschoner") ?? "Ellbogenschoner"; } }, { key: "handgelenkschoner", get label() { return lookupLabel('kunden', 'schutzausruestung', "handgelenkschoner") ?? "Handgelenkschoner"; } }],
   },
   'verleihvorgaenge': {
     status: [{ key: "reserviert", get label() { return lookupLabel('verleihvorgaenge', 'status', "reserviert") ?? "Reserviert"; } }, { key: "verliehen", get label() { return lookupLabel('verleihvorgaenge', 'status', "verliehen") ?? "Verliehen"; } }, { key: "zurueckgegeben", get label() { return lookupLabel('verleihvorgaenge', 'status', "zurueckgegeben") ?? "Zurückgegeben"; } }, { key: "ueberfaellig", get label() { return lookupLabel('verleihvorgaenge', 'status', "ueberfaellig") ?? "Überfällig"; } }],

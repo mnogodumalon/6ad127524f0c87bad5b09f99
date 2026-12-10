@@ -51,12 +51,12 @@ There is NO `@/config/appIds`, no `@/config/lookupOptions` and no
 `@/lib/urlUtils` — APP_IDS and LOOKUP_OPTIONS come from `@/types/app`,
 createRecordUrl from the service. Note the lowercase `l` in the service path.
 
-- Skateboards (skateboards): bezeichnung!^[string/text], marke^[string/text], typ!^[lookup/select: street|longboard|anfaenger_set|elektro|cruiser], deckbreite^[number] "Deckbreite (in Zoll)", zustand!^[lookup/radio: neu|gut|gebraucht|reparaturbeduerftig], preis_pro_tag![number] "Preis pro Tag (in €)", verfuegbar[bool] "Aktuell verfügbar", foto[file], bemerkungen[string/textarea]
+- Skateboards (skateboards): bezeichnung!^[string/text], marke^[string/text], typ!^[lookup/select: cruiser|street|longboard|anfaenger_set|elektro], deckbreite^[number] "Deckbreite (in Zoll)", zustand!^[lookup/radio: neu|gut|gebraucht|reparaturbeduerftig], preis_pro_tag![number] "Preis pro Tag (in €)", verfuegbar[bool] "Aktuell verfügbar", foto[file], bemerkungen[string/textarea]
   ≡ 3 records at build time
   ◈ typ → choice (5 options, ChoiceGroup) · zustand → choice (4 options, ChoiceGroup)
   ⚙ getSkateboards() · getSkateboard(id) · createSkateboard(fields) · updateSkateboard(id, fields) · deleteSkateboard(id) · querySkateboards({ filter, orderby, limit, offset, fields }) · countSkateboards(filter?)
-- Kunden (kunden): kunde_firstname!^[string/text] "Vorname", kunde_lastname!^[string/text] "Nachname", geburtsdatum^[date/date], email^[string/email] "E-Mail", telefon^[string/tel], instagram_profil[string/url] "Instagram-Profil (Link)", strasse[string/text], hausnummer[string/text], plz[string/text] "Postleitzahl", ort[string/text], schutzausruestung[multiplelookup/checkbox: knieschoner|ellbogenschoner|handgelenkschoner|helm] "Gewünschte Schutzausrüstung"
-  ≡ 3 records at build time
+- Kunden (kunden): kunde_firstname!^[string/text] "Vorname", kunde_lastname!^[string/text] "Nachname", geburtsdatum^[date/date], email^[string/email] "E-Mail", telefon^[string/tel], instagram_profil[string/url] "Instagram-Profil (Link)", strasse[string/text], hausnummer[string/text], plz[string/text] "Postleitzahl", ort[string/text], schutzausruestung[multiplelookup/checkbox: helm|knieschoner|ellbogenschoner|handgelenkschoner] "Gewünschte Schutzausrüstung"
+  ≡ 13 records at build time
   · instagram_profil: An URL value according to RFC 3986 (or `null`/`None`).
   · schutzausruestung: Arbitrary number of selected options out of multiple available ones. The available options are defined in the `lookup_data` attribute of this control. The field value will be a list of keys from this `lookup_data` attribute. Displayed as multiple checkbox fields in HTML pages.
   ⚙ getKunden() · getKundenEntry(id) · createKundenEntry(fields) · updateKundenEntry(id, fields) · deleteKundenEntry(id) · queryKunden({ filter, orderby, limit, offset, fields }) · countKunden(filter?)
@@ -68,5 +68,5 @@ createRecordUrl from the service. Note the lowercase `l` in the service path.
   → kunde links to app_id 6ad1273e3580fb147eb0f851
   → skateboard links to app_id 6ad12739611489deef692845
 - Skateparks (skateparks): parkname!^[string/text] "Name des Skateparks", strasse^[string/text], hausnummer^[string/text], plz^[string/text] "Postleitzahl", ort^[string/text], standort[geo] "Standort auf der Karte", oeffnungszeiten[string/text], ansprechperson[string/text] "Ansprechperson vor Ort", bemerkungen[string/textarea]
-  ≡ 3 records at build time
+  ≡ 13 records at build time
   ⚙ getSkateparks() · getSkatepark(id) · createSkatepark(fields) · updateSkatepark(id, fields) · deleteSkatepark(id) · querySkateparks({ filter, orderby, limit, offset, fields }) · countSkateparks(filter?)

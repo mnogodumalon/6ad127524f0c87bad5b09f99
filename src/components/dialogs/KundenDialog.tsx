@@ -13,7 +13,7 @@
  *  ✓ useState<KundenDialogDefaults | undefined>(undefined)
  */
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import type { Kunden, LookupValue } from '@/types/app';
+import type { Kunden, LookupValue, CreateKunden } from '@/types/app';
 import { APP_IDS, LOOKUP_OPTIONS } from '@/types/app';
 import { extractRecordId, createRecordUrl, cleanFieldsForApi, getUserProfile } from '@/services/livingAppsService';
 import {
@@ -24,7 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { ComputedContext } from '@/config/form-enhancements/types';
-import { applyFieldOrder, flattenFieldOrder, applyDefaults, evalComputed, numberInputProps, clampNumberValue, classifyComputed, extractApplookupRefs, mergeApplookupRefs, resolveApplookupRef } from '@/config/form-enhancements/types';
+import { applyFieldOrder, flattenFieldOrder, applyDefaults, evalComputed, numberInputProps, clampNumberValue, classifyComputed, extractApplookupRefs, mergeApplookupRefs, resolveApplookupRef, dialogLabel, dropHidden } from '@/config/form-enhancements/types';
 import { formEnhancements, computedDeps, computedApplookupRefs } from '@/config/form-enhancements/Kunden';
 import { AttachmentsSection } from '@/components/AttachmentsSection';
 import { requiredMessage } from '@/lib/journey/messages';
@@ -91,6 +91,7 @@ export function KundenDialog({ open, onClose, onSubmit, defaultValues, recordId,
   }, [fields, normalizedDefaults]);
   // Fields the plan assigns to a tool (empty without a plan).
   const SYSTEM_ASSIGNED: string[] = [];
+  const PLAN_CREATE_PRESETS: Partial<CreateKunden> = {};
   const [showErrors, setShowErrors] = useState(false);
   const REQUIRED_FIELDS = ['kunde_firstname', 'kunde_lastname'] as const;
   const missingRequired = REQUIRED_FIELDS.filter(k => {
@@ -146,7 +147,7 @@ export function KundenDialog({ open, onClose, onSubmit, defaultValues, recordId,
 
   useEffect(() => {
     if (open) {
-      setFields(applyDefaults(normalizedDefaults ?? {}, formEnhancements.defaults) as Partial<Kunden['fields']>);
+      setFields(applyDefaults({ ...(recordId ? {} : normalizeDefaults(PLAN_CREATE_PRESETS)), ...(normalizedDefaults ?? {}) }, formEnhancements.defaults) as Partial<Kunden['fields']>);
       setPreview(null);
       setScanSuccess(false);
       setAiText('');
@@ -245,7 +246,7 @@ export function KundenDialog({ open, onClose, onSubmit, defaultValues, recordId,
         }
       }
       const photoContext = contextParts.length ? contextParts.join('\n') : undefined;
-      const schema = `{\n  "kunde_firstname": string | null, // Vorname\n  "kunde_lastname": string | null, // Nachname\n  "geburtsdatum": string | null, // YYYY-MM-DD\n  "email": string | null, // E-Mail\n  "telefon": string | null, // Telefon\n  "instagram_profil": string | null, // Instagram-Profil (Link)\n  "strasse": string | null, // Straße\n  "hausnummer": string | null, // Hausnummer\n  "plz": string | null, // Postleitzahl\n  "ort": string | null, // Ort\n  "schutzausruestung": LookupValue[] | null, // Gewünschte Schutzausrüstung (select one or more keys: "knieschoner" | "ellbogenschoner" | "handgelenkschoner" | "helm") mapping: knieschoner=Knieschoner, ellbogenschoner=Ellbogenschoner, handgelenkschoner=Handgelenkschoner, helm=Helm\n}`;
+      const schema = `{\n  "kunde_firstname": string | null, // Vorname\n  "kunde_lastname": string | null, // Nachname\n  "geburtsdatum": string | null, // YYYY-MM-DD\n  "email": string | null, // E-Mail\n  "telefon": string | null, // Telefon\n  "instagram_profil": string | null, // Instagram-Profil (Link)\n  "strasse": string | null, // Straße\n  "hausnummer": string | null, // Hausnummer\n  "plz": string | null, // Postleitzahl\n  "ort": string | null, // Ort\n  "schutzausruestung": LookupValue[] | null, // Gewünschte Schutzausrüstung (select one or more keys: "helm" | "knieschoner" | "ellbogenschoner" | "handgelenkschoner") mapping: helm=Helm, knieschoner=Knieschoner, ellbogenschoner=Ellbogenschoner, handgelenkschoner=Handgelenkschoner\n}`;
       const raw = await extractFromInput<Record<string, unknown>>(schema, {
         dataUri: uri,
         userText: aiText.trim() || undefined,
@@ -302,17 +303,21 @@ export function KundenDialog({ open, onClose, onSubmit, defaultValues, recordId,
     }
   }, []);
 
-  const DIALOG_INTENT = defaultValues
-    ? t('edit_entity', { entity: appLabel('kunden') })
-    : t('new_entity', { entity: appLabel('kunden') });
+  // EDIT is a record, not a prefill: openCreate(defaults) used to read „bearbeiten“
+  // (acceptance 4, L-42) because the title keyed on defaultValues
+  const DIALOG_INTENT = recordId
+    ? (formEnhancements.title?.edit ?? t('edit_entity', { entity: appLabel('kunden') }))
+    : (formEnhancements.title?.create ?? t('new_entity', { entity: appLabel('kunden') }));
+  // the dialog's word for a field — the config may rename it (S-3)
+  const labelFor = (k: string) => dialogLabel(formEnhancements, k, fieldLabel('kunden', k));
 
   const fieldBlocks: Record<string, React.ReactNode> = {
     'kunde_firstname': (
       <div key="kunde_firstname" className="space-y-1.5">
-        <Label htmlFor="kunde_firstname">{fieldLabel('kunden', 'kunde_firstname')} <span className="text-destructive" aria-hidden="true">*</span></Label>
+        <Label htmlFor="kunde_firstname">{labelFor('kunde_firstname')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <Input
           id="kunde_firstname"
-          placeholder="z. B. Lena"
+          placeholder=""
           value={fields.kunde_firstname ?? ''}
           onChange={e => setFields(f => ({ ...f, kunde_firstname: e.target.value }))}
           required
@@ -324,10 +329,10 @@ export function KundenDialog({ open, onClose, onSubmit, defaultValues, recordId,
     ),
     'kunde_lastname': (
       <div key="kunde_lastname" className="space-y-1.5">
-        <Label htmlFor="kunde_lastname">{fieldLabel('kunden', 'kunde_lastname')} <span className="text-destructive" aria-hidden="true">*</span></Label>
+        <Label htmlFor="kunde_lastname">{labelFor('kunde_lastname')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <Input
           id="kunde_lastname"
-          placeholder="z. B. Müller"
+          placeholder=""
           value={fields.kunde_lastname ?? ''}
           onChange={e => setFields(f => ({ ...f, kunde_lastname: e.target.value }))}
           required
@@ -339,10 +344,10 @@ export function KundenDialog({ open, onClose, onSubmit, defaultValues, recordId,
     ),
     'geburtsdatum': (
       <div key="geburtsdatum" className="space-y-1.5">
-        <Label htmlFor="geburtsdatum">{fieldLabel('kunden', 'geburtsdatum')}</Label>
+        <Label htmlFor="geburtsdatum">{labelFor('geburtsdatum')}</Label>
         <DatePicker
           id="geburtsdatum"
-          placeholder="Wann wurde die Person geboren?"
+          placeholder=""
           mode="date"
           value={fields.geburtsdatum ?? null}
           onChange={v => setFields(f => ({ ...f, geburtsdatum: v ?? undefined }))}
@@ -351,12 +356,12 @@ export function KundenDialog({ open, onClose, onSubmit, defaultValues, recordId,
     ),
     'email': (
       <div key="email" className="space-y-1.5">
-        <Label htmlFor="email">{fieldLabel('kunden', 'email')}</Label>
+        <Label htmlFor="email">{labelFor('email')}</Label>
         <Input
           id="email"
           type="email"
           inputMode="email"
-          placeholder="z. B. lena@beispiel.de"
+          placeholder=""
           value={fields.email ?? ''}
           onChange={e => setFields(f => ({ ...f, email: e.target.value }))}
         />
@@ -364,7 +369,7 @@ export function KundenDialog({ open, onClose, onSubmit, defaultValues, recordId,
     ),
     'telefon': (
       <div key="telefon" className="space-y-1.5">
-        <Label htmlFor="telefon">{fieldLabel('kunden', 'telefon')}</Label>
+        <Label htmlFor="telefon">{labelFor('telefon')}</Label>
         <Input
           id="telefon"
           type="tel"
@@ -377,12 +382,12 @@ export function KundenDialog({ open, onClose, onSubmit, defaultValues, recordId,
     ),
     'instagram_profil': (
       <div key="instagram_profil" className="space-y-1.5">
-        <Label htmlFor="instagram_profil">{fieldLabel('kunden', 'instagram_profil')}</Label>
+        <Label htmlFor="instagram_profil">{labelFor('instagram_profil')}</Label>
         <Input
           id="instagram_profil"
           type="url"
           inputMode="url"
-          placeholder="z. B. instagram.com/lena"
+          placeholder=""
           value={fields.instagram_profil ?? ''}
           onChange={e => setFields(f => ({ ...f, instagram_profil: e.target.value }))}
         />
@@ -390,10 +395,10 @@ export function KundenDialog({ open, onClose, onSubmit, defaultValues, recordId,
     ),
     'strasse': (
       <div key="strasse" className="space-y-1.5">
-        <Label htmlFor="strasse">{fieldLabel('kunden', 'strasse')}</Label>
+        <Label htmlFor="strasse">{labelFor('strasse')}</Label>
         <Input
           id="strasse"
-          placeholder="z. B. Hauptstraße"
+          placeholder=""
           value={fields.strasse ?? ''}
           onChange={e => setFields(f => ({ ...f, strasse: e.target.value }))}
         />
@@ -401,10 +406,10 @@ export function KundenDialog({ open, onClose, onSubmit, defaultValues, recordId,
     ),
     'hausnummer': (
       <div key="hausnummer" className="space-y-1.5">
-        <Label htmlFor="hausnummer">{fieldLabel('kunden', 'hausnummer')}</Label>
+        <Label htmlFor="hausnummer">{labelFor('hausnummer')}</Label>
         <Input
           id="hausnummer"
-          placeholder="z. B. 12a"
+          placeholder=""
           value={fields.hausnummer ?? ''}
           onChange={e => setFields(f => ({ ...f, hausnummer: e.target.value }))}
         />
@@ -412,10 +417,10 @@ export function KundenDialog({ open, onClose, onSubmit, defaultValues, recordId,
     ),
     'plz': (
       <div key="plz" className="space-y-1.5">
-        <Label htmlFor="plz">{fieldLabel('kunden', 'plz')}</Label>
+        <Label htmlFor="plz">{labelFor('plz')}</Label>
         <Input
           id="plz"
-          placeholder="z. B. 80331"
+          placeholder=""
           value={fields.plz ?? ''}
           onChange={e => setFields(f => ({ ...f, plz: e.target.value }))}
         />
@@ -423,10 +428,10 @@ export function KundenDialog({ open, onClose, onSubmit, defaultValues, recordId,
     ),
     'ort': (
       <div key="ort" className="space-y-1.5">
-        <Label htmlFor="ort">{fieldLabel('kunden', 'ort')}</Label>
+        <Label htmlFor="ort">{labelFor('ort')}</Label>
         <Input
           id="ort"
-          placeholder="z. B. München"
+          placeholder=""
           value={fields.ort ?? ''}
           onChange={e => setFields(f => ({ ...f, ort: e.target.value }))}
         />
@@ -434,8 +439,22 @@ export function KundenDialog({ open, onClose, onSubmit, defaultValues, recordId,
     ),
     'schutzausruestung': (
       <div key="schutzausruestung" className="space-y-1.5">
-        <Label htmlFor="schutzausruestung">{fieldLabel('kunden', 'schutzausruestung')}</Label>
+        <Label htmlFor="schutzausruestung">{labelFor('schutzausruestung')}</Label>
         <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="schutzausruestung_helm"
+              checked={lookupKeys(fields.schutzausruestung).includes('helm')}
+              onCheckedChange={(checked) => {
+                setFields(f => {
+                  const current = lookupKeys(f.schutzausruestung);
+                  const next = checked ? [...current, 'helm'] : current.filter(k => k !== 'helm');
+                  return { ...f, schutzausruestung: next.length ? next as any : undefined };
+                });
+              }}
+            />
+            <Label htmlFor="schutzausruestung_helm" className="font-normal">{lookupLabel('kunden', 'schutzausruestung', 'helm') ?? 'Helm'}</Label>
+          </div>
           <div className="flex items-center gap-2">
             <Checkbox
               id="schutzausruestung_knieschoner"
@@ -478,25 +497,19 @@ export function KundenDialog({ open, onClose, onSubmit, defaultValues, recordId,
             />
             <Label htmlFor="schutzausruestung_handgelenkschoner" className="font-normal">{lookupLabel('kunden', 'schutzausruestung', 'handgelenkschoner') ?? 'Handgelenkschoner'}</Label>
           </div>
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="schutzausruestung_helm"
-              checked={lookupKeys(fields.schutzausruestung).includes('helm')}
-              onCheckedChange={(checked) => {
-                setFields(f => {
-                  const current = lookupKeys(f.schutzausruestung);
-                  const next = checked ? [...current, 'helm'] : current.filter(k => k !== 'helm');
-                  return { ...f, schutzausruestung: next.length ? next as any : undefined };
-                });
-              }}
-            />
-            <Label htmlFor="schutzausruestung_helm" className="font-normal">{lookupLabel('kunden', 'schutzausruestung', 'helm') ?? 'Helm'}</Label>
-          </div>
         </div>
       </div>
     ),
   };
-  const orderedFields = applyFieldOrder(Object.keys(fieldBlocks), formEnhancements.fieldOrder);
+  // Fields this dialog never shows: the config's `hidden` and the fields the
+  // OVERVIEW changes with its own button (plan.dashboard.writes, how: button —
+  // a control, not a form value; S-3). A required field stays visible.
+  const DASHBOARD_BUTTON_FIELDS: string[] = [];
+  const ALWAYS_SHOWN: string[] = ['kunde_firstname', 'kunde_lastname'];
+  // the values the plan's create flow sets itself (fixed:…): preset on create and
+  // not asked — the dialog is the record's door, the flow's rule still holds (S-12)
+  const HIDDEN = new Set<string>([...(formEnhancements.hidden ?? []), ...DASHBOARD_BUTTON_FIELDS, ...(recordId ? [] : Object.keys(PLAN_CREATE_PRESETS))].filter(k => !ALWAYS_SHOWN.includes(k)));
+  const orderedFields = dropHidden(applyFieldOrder(Object.keys(fieldBlocks), formEnhancements.fieldOrder), HIDDEN);
   const orderedFieldsKey = orderedFields.map((it) => typeof it === 'string' ? it : it.row.join('+')).join(',');
 
   // Render-Modell für Computed-Felder:
@@ -637,7 +650,7 @@ export function KundenDialog({ open, onClose, onSubmit, defaultValues, recordId,
                 ${scanning
                   ? 'border-primary/40 bg-primary/5'
                   : scanSuccess
-                    ? 'border-green-500/40 bg-green-50/50 dark:bg-green-950/20'
+                    ? 'border-success/40 bg-success/5'
                     : dragOver
                       ? 'border-primary bg-primary/10 scale-[1.01]'
                       : 'border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/50'
@@ -656,11 +669,11 @@ export function KundenDialog({ open, onClose, onSubmit, defaultValues, recordId,
                 </div>
               ) : scanSuccess ? (
                 <div className="flex flex-col items-center justify-center py-8 gap-3">
-                  <div className="h-14 w-14 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
-                    <IconCircleCheck className="h-7 w-7 text-green-600 dark:text-green-400" />
+                  <div className="h-14 w-14 rounded-full bg-success/10 flex items-center justify-center">
+                    <IconCircleCheck className="h-7 w-7 text-success" />
                   </div>
                   <div className="text-center">
-                    <p className="text-sm font-medium text-green-700 dark:text-green-400">{t('scan_success')}</p>
+                    <p className="text-sm font-medium text-success">{t('scan_success')}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">{t('scan_success_sub')}</p>
                   </div>
                 </div>
@@ -777,7 +790,7 @@ export function KundenDialog({ open, onClose, onSubmit, defaultValues, recordId,
                 if (SYSTEM_ASSIGNED.includes(k) && !recordId) {
                   return (
                     <div key={k} className="space-y-1.5 min-w-0">
-                      <Label>{fieldLabel('kunden', k)}</Label>
+                      <Label>{labelFor(k)}</Label>
                       <p className="text-sm text-muted-foreground">{t('assigned_by_system')}</p>
                     </div>
                   );

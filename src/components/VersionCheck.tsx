@@ -88,11 +88,11 @@ function rollbackId(d: Deployment): string {
 function deploymentMeta(source: string | undefined): { icon: typeof IconArrowBackUp; colorClass: string; bgClass: string; label: string } {
   switch (source) {
     case 'initial':
-      return { icon: IconSparkles, colorClass: 'text-blue-500', bgClass: 'bg-blue-500/5', label: t('vc_label_initial') };
+      return { icon: IconSparkles, colorClass: 'text-info', bgClass: 'bg-info/5', label: t('vc_label_initial') };
     case 'update':
-      return { icon: IconRefresh, colorClass: 'text-emerald-500', bgClass: 'bg-emerald-500/5', label: t('vc_label_update') };
+      return { icon: IconRefresh, colorClass: 'text-success', bgClass: 'bg-success/5', label: t('vc_label_update') };
     case 'agent':
-      return { icon: IconMessageCircle, colorClass: 'text-violet-500', bgClass: 'bg-violet-500/5', label: t('vc_label_agent') };
+      return { icon: IconMessageCircle, colorClass: 'text-primary', bgClass: 'bg-primary/5', label: t('vc_label_agent') };
     default:
       return { icon: IconArrowBackUp, colorClass: 'text-muted-foreground', bgClass: '', label: '' };
   }
@@ -551,7 +551,7 @@ export function VersionCheck() {
       {/* Build-Karte: ein Fremd-Build läuft — ersetzt den Update-Button,
           denn ein Update-Klick würde jetzt ohnehin nur vorgemerkt. */}
       {buildPct !== null && !showPanel && (
-        <div className="mx-3 mt-1 px-3 py-2 w-[calc(100%-1.5rem)] rounded-lg text-xs font-medium text-[#2563eb] bg-secondary border border-[#bfdbfe]">
+        <div className="mx-3 mt-1 px-3 py-2 w-[calc(100%-1.5rem)] rounded-lg text-xs font-medium text-info bg-secondary border border-info-border">
           <div className="flex items-center gap-2">
             <IconRefresh size={13} className="shrink-0 animate-spin [animation-direction:reverse] motion-reduce:animate-none" />
             <span className="flex-1 min-w-0">{buildPillText}</span>
@@ -572,7 +572,7 @@ export function VersionCheck() {
       {updateAvailable && !showPanel && buildPct === null && (
         <button
           onClick={() => setUpdateDialogOpen(true)}
-          className="flex items-center gap-2 mx-3 mt-1 px-3 py-1.5 w-[calc(100%-1.5rem)] rounded-lg text-xs font-medium text-[#2563eb] bg-secondary border border-[#bfdbfe] hover:bg-[#dbeafe] transition-colors"
+          className="flex items-center gap-2 mx-3 mt-1 px-3 py-1.5 w-[calc(100%-1.5rem)] rounded-lg text-xs font-medium text-info bg-secondary border border-info-border hover:bg-info-border/40 transition-colors"
         >
           <IconRefresh size={13} className="shrink-0" />
           <span>{t('update_available')} v{latestVersion}</span>
@@ -604,7 +604,7 @@ export function VersionCheck() {
           {/* Build-Karte im Panel: läuft ein Build, ist sie das oberste
               Element und der Update-Button bleibt unterdrückt. */}
           {buildPct !== null && !selectedBranch && (
-            <div className="w-full px-3 py-2 text-xs font-medium text-[#2563eb] bg-secondary/50 border-b border-sidebar-border">
+            <div className="w-full px-3 py-2 text-xs font-medium text-info bg-secondary/50 border-b border-sidebar-border">
               <div className="flex items-center gap-2">
                 <IconRefresh size={13} className="shrink-0 animate-spin [animation-direction:reverse] motion-reduce:animate-none" />
                 <span className="flex-1 min-w-0">{buildPillText}</span>
@@ -616,7 +616,7 @@ export function VersionCheck() {
           {updateAvailable && !selectedBranch && buildPct === null && (
             <button
               onClick={() => setUpdateDialogOpen(true)}
-              className="flex items-center gap-2 w-full px-3 py-2 text-xs font-medium text-[#2563eb] bg-secondary/50 hover:bg-secondary border-b border-sidebar-border transition-colors"
+              className="flex items-center gap-2 w-full px-3 py-2 text-xs font-medium text-info bg-secondary/50 hover:bg-secondary border-b border-sidebar-border transition-colors"
             >
               <IconRefresh size={13} className="shrink-0" />
               <span>{t('update_available')} v{latestVersion}</span>
@@ -725,7 +725,7 @@ export function VersionCheck() {
 
               {/* Alternative branches — indented with connector only when main exists */}
               {altKeys.length > 0 && (
-                <div className={mainDeps.length > 0 ? 'ml-4 border-l-2 border-violet-300/50' : ''}>
+                <div className={mainDeps.length > 0 ? 'ml-4 border-l-2 border-primary/30' : ''}>
                   {altKeys.map((branchKey, idx) => {
                     const deps = grouped.get(branchKey)!;
                     const hasLive = branchKey === liveBranch;
@@ -741,7 +741,7 @@ export function VersionCheck() {
                           </span>
                           <div className="flex items-center gap-1.5">
                             {hasLive && (
-                              <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-violet-500/15 text-violet-500 font-semibold uppercase tracking-wider">live</span>
+                              <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-primary/15 text-primary font-semibold uppercase tracking-wider">live</span>
                             )}
                             <IconChevronDown size={12} className="-rotate-90 text-muted-foreground" />
                           </div>
@@ -750,9 +750,9 @@ export function VersionCheck() {
                         <div className="flex items-center gap-0 mb-1">
                           {Array.from({ length: Math.min(deps.length, 8) }).map((_, i) => (
                             <Fragment key={i}>
-                              <div className={`w-2 h-2 rounded-full shrink-0 ${hasLive ? 'bg-violet-500' : 'bg-violet-400'}`} />
+                              <div className={`w-2 h-2 rounded-full shrink-0 ${hasLive ? 'bg-primary' : 'bg-primary/60'}`} />
                               {i < Math.min(deps.length, 8) - 1 && (
-                                <div className={`w-3 h-0.5 ${hasLive ? 'bg-violet-300' : 'bg-violet-200'}`} />
+                                <div className={`w-3 h-0.5 ${hasLive ? 'bg-primary/40' : 'bg-primary/20'}`} />
                               )}
                             </Fragment>
                           ))}
@@ -810,7 +810,7 @@ export function VersionCheck() {
       )}
 
       {status === 'busy' && (
-        <div className="mx-3 mt-1 px-3 py-1.5 text-xs text-[#2563eb] bg-secondary border border-[#bfdbfe] rounded-lg">
+        <div className="mx-3 mt-1 px-3 py-1.5 text-xs text-info bg-secondary border border-info-border rounded-lg">
           {t('update_busy_queued', { min: busyAgeMin })}
         </div>
       )}

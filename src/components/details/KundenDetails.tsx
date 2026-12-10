@@ -7,6 +7,7 @@ import {
 import { t, appLabel, fieldLabel } from '@/i18n';
 import { SatelliteSection } from '@/components/SatelliteSection';
 import { usePermissions } from '@/lib/permissions';
+import { displayNameOf, displayPart } from '@/lib/journey/rules';
 
 export interface KundenDetailsProps {
   /** Der Record — enriched oder roh; alle Felder werden hier gerendert. */
@@ -46,7 +47,7 @@ export function KundenDetails({
       <SatelliteSection
         title={appLabel('verleihvorgaenge')}
         items={verleihvorgaengeList.filter(r => extractRecordId(r.fields.kunde) === record.record_id)}
-        map={r => ({ name: appLabel('verleihvorgaenge'), meta: r.fields.ausleihdatum })}
+        map={r => ({ name: displayNameOf('verleihvorgaenge', r.fields as Record<string, unknown>) || appLabel('verleihvorgaenge'), meta: displayPart(r.fields.ausleihdatum) })}
         onOpen={onOpenVerleihvorgaenge}
         onAdd={onAddVerleihvorgaenge}
         getKey={r => r.record_id}

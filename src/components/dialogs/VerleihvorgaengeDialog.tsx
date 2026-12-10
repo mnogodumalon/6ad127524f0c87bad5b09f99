@@ -15,7 +15,7 @@
  *  ✓ useState<VerleihvorgaengeDialogDefaults | undefined>(undefined)
  */
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import type { Verleihvorgaenge, Kunden, Skateboards, LookupValue } from '@/types/app';
+import type { Verleihvorgaenge, Kunden, Skateboards, LookupValue, CreateVerleihvorgaenge } from '@/types/app';
 import { APP_IDS, LOOKUP_OPTIONS } from '@/types/app';
 import { extractRecordId, createRecordUrl, cleanFieldsForApi, getUserProfile, LivingAppsService } from '@/services/livingAppsService';
 import {
@@ -26,10 +26,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { ComputedContext } from '@/config/form-enhancements/types';
-import { applyFieldOrder, flattenFieldOrder, applyDefaults, evalComputed, numberInputProps, clampNumberValue, classifyComputed, extractApplookupRefs, mergeApplookupRefs, resolveApplookupRef } from '@/config/form-enhancements/types';
+import { applyFieldOrder, flattenFieldOrder, applyDefaults, evalComputed, numberInputProps, clampNumberValue, classifyComputed, extractApplookupRefs, mergeApplookupRefs, resolveApplookupRef, dialogLabel, dropHidden } from '@/config/form-enhancements/types';
 import { formEnhancements, computedDeps, computedApplookupRefs } from '@/config/form-enhancements/Verleihvorgaenge';
 import { AttachmentsSection } from '@/components/AttachmentsSection';
 import { requiredMessage } from '@/lib/journey/messages';
+import { displayNameOf } from '@/lib/journey/rules';
 import { t, appLabel, fieldLabel, lookupLabel, localeTag, CURRENCY } from '@/i18n';
 import { Textarea } from '@/components/ui/textarea';
 import { Combobox } from '@/components/Combobox';
@@ -143,6 +144,7 @@ export function VerleihvorgaengeDialog({ open, onClose, onSubmit, defaultValues,
   }
   // Fields the plan assigns to a tool (empty without a plan).
   const SYSTEM_ASSIGNED: string[] = ["gesamtpreis"];
+  const PLAN_CREATE_PRESETS: Partial<CreateVerleihvorgaenge> = {"status": "reserviert"};
   const [showErrors, setShowErrors] = useState(false);
   const REQUIRED_FIELDS = ['kunde', 'skateboard', 'ausleihdatum', 'geplante_rueckgabe', 'status'] as const;
   const missingRequired = REQUIRED_FIELDS.filter(k => {
@@ -200,7 +202,7 @@ export function VerleihvorgaengeDialog({ open, onClose, onSubmit, defaultValues,
 
   useEffect(() => {
     if (open) {
-      setFields(applyDefaults(normalizedDefaults ?? {}, formEnhancements.defaults) as Partial<Verleihvorgaenge['fields']>);
+      setFields(applyDefaults({ ...(recordId ? {} : normalizeDefaults(PLAN_CREATE_PRESETS)), ...(normalizedDefaults ?? {}) }, formEnhancements.defaults) as Partial<Verleihvorgaenge['fields']>);
       setPreview(null);
       setScanSuccess(false);
       setAiText('');
@@ -370,20 +372,24 @@ export function VerleihvorgaengeDialog({ open, onClose, onSubmit, defaultValues,
     }
   }, []);
 
-  const DIALOG_INTENT = defaultValues
-    ? t('edit_entity', { entity: appLabel('verleihvorgaenge') })
-    : t('new_entity', { entity: appLabel('verleihvorgaenge') });
+  // EDIT is a record, not a prefill: openCreate(defaults) used to read „bearbeiten“
+  // (acceptance 4, L-42) because the title keyed on defaultValues
+  const DIALOG_INTENT = recordId
+    ? (formEnhancements.title?.edit ?? t('edit_entity', { entity: appLabel('verleihvorgaenge') }))
+    : (formEnhancements.title?.create ?? t('new_entity', { entity: appLabel('verleihvorgaenge') }));
+  // the dialog's word for a field — the config may rename it (S-3)
+  const labelFor = (k: string) => dialogLabel(formEnhancements, k, fieldLabel('verleihvorgaenge', k));
 
   const fieldBlocks: Record<string, React.ReactNode> = {
     'kunde': (
       <div key="kunde" className="space-y-1.5">
-        <Label htmlFor="kunde">{fieldLabel('verleihvorgaenge', 'kunde')} <span className="text-destructive" aria-hidden="true">*</span></Label>
+        <Label htmlFor="kunde">{labelFor('kunde')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <Combobox
           id="kunde"
-          placeholder="Welcher Kunde?"
+          placeholder=""
           items={kundenListAll.map(r => ({
             id: r.record_id,
-            label: String(r.fields.kunde_firstname ?? r.record_id),
+            label: displayNameOf('kunden', r.fields as Record<string, unknown>) || r.record_id,
           }))}
           value={extractRecordId(fields.kunde)}
           onChange={id => setFields(f => ({ ...f, kunde: id ? createRecordUrl(APP_IDS.KUNDEN, id) : undefined }))}
@@ -397,13 +403,13 @@ export function VerleihvorgaengeDialog({ open, onClose, onSubmit, defaultValues,
     ),
     'skateboard': (
       <div key="skateboard" className="space-y-1.5">
-        <Label htmlFor="skateboard">{fieldLabel('verleihvorgaenge', 'skateboard')} <span className="text-destructive" aria-hidden="true">*</span></Label>
+        <Label htmlFor="skateboard">{labelFor('skateboard')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <Combobox
           id="skateboard"
-          placeholder="Welches Skateboard?"
+          placeholder=""
           items={skateboardsListAll.map(r => ({
             id: r.record_id,
-            label: String(r.fields.bezeichnung ?? r.record_id),
+            label: displayNameOf('skateboards', r.fields as Record<string, unknown>) || r.record_id,
           }))}
           value={extractRecordId(fields.skateboard)}
           onChange={id => setFields(f => ({ ...f, skateboard: id ? createRecordUrl(APP_IDS.SKATEBOARDS, id) : undefined }))}
@@ -417,10 +423,10 @@ export function VerleihvorgaengeDialog({ open, onClose, onSubmit, defaultValues,
     ),
     'ausleihdatum': (
       <div key="ausleihdatum" className="space-y-1.5">
-        <Label htmlFor="ausleihdatum">{fieldLabel('verleihvorgaenge', 'ausleihdatum')} <span className="text-destructive" aria-hidden="true">*</span></Label>
+        <Label htmlFor="ausleihdatum">{labelFor('ausleihdatum')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <DatePicker
           id="ausleihdatum"
-          placeholder="Wann beginnt die Ausleihe?"
+          placeholder=""
           mode="date"
           value={fields.ausleihdatum ?? null}
           onChange={v => setFields(f => ({ ...f, ausleihdatum: v ?? undefined }))}
@@ -433,10 +439,10 @@ export function VerleihvorgaengeDialog({ open, onClose, onSubmit, defaultValues,
     ),
     'geplante_rueckgabe': (
       <div key="geplante_rueckgabe" className="space-y-1.5">
-        <Label htmlFor="geplante_rueckgabe">{fieldLabel('verleihvorgaenge', 'geplante_rueckgabe')} <span className="text-destructive" aria-hidden="true">*</span></Label>
+        <Label htmlFor="geplante_rueckgabe">{labelFor('geplante_rueckgabe')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <DatePicker
           id="geplante_rueckgabe"
-          placeholder="Wann wird es zurückgebracht?"
+          placeholder=""
           mode="date"
           value={fields.geplante_rueckgabe ?? null}
           onChange={v => setFields(f => ({ ...f, geplante_rueckgabe: v ?? undefined }))}
@@ -449,10 +455,10 @@ export function VerleihvorgaengeDialog({ open, onClose, onSubmit, defaultValues,
     ),
     'tatsaechliche_rueckgabe': (
       <div key="tatsaechliche_rueckgabe" className="space-y-1.5">
-        <Label htmlFor="tatsaechliche_rueckgabe">{fieldLabel('verleihvorgaenge', 'tatsaechliche_rueckgabe')}</Label>
+        <Label htmlFor="tatsaechliche_rueckgabe">{labelFor('tatsaechliche_rueckgabe')}</Label>
         <DatePicker
           id="tatsaechliche_rueckgabe"
-          placeholder="Wann kam es zurück?"
+          placeholder=""
           mode="date"
           value={fields.tatsaechliche_rueckgabe ?? null}
           onChange={v => setFields(f => ({ ...f, tatsaechliche_rueckgabe: v ?? undefined }))}
@@ -461,14 +467,14 @@ export function VerleihvorgaengeDialog({ open, onClose, onSubmit, defaultValues,
     ),
     'kaution': (
       <div key="kaution" className="space-y-1.5">
-        <Label htmlFor="kaution">{fieldLabel('verleihvorgaenge', 'kaution')}</Label>
+        <Label htmlFor="kaution">{labelFor('kaution')}</Label>
         <Input
           id="kaution"
           type="number"
           inputMode="decimal"
           step="any"
           {...numberInputProps(formEnhancements, 'kaution')}
-          placeholder="z. B. 50"
+          placeholder=""
           value={fields.kaution !== undefined ? fields.kaution : (computedValues['kaution'] ?? '')}
           onChange={e => setFields(f => ({ ...f, kaution: clampNumberValue(formEnhancements, 'kaution', e.target.value) }))}
         />
@@ -476,14 +482,14 @@ export function VerleihvorgaengeDialog({ open, onClose, onSubmit, defaultValues,
     ),
     'gesamtpreis': (
       <div key="gesamtpreis" className="space-y-1.5">
-        <Label htmlFor="gesamtpreis">{fieldLabel('verleihvorgaenge', 'gesamtpreis')}</Label>
+        <Label htmlFor="gesamtpreis">{labelFor('gesamtpreis')}</Label>
         <Input
           id="gesamtpreis"
           type="number"
           inputMode="decimal"
           step="any"
           {...numberInputProps(formEnhancements, 'gesamtpreis')}
-          placeholder="z. B. 30"
+          placeholder=""
           value={fields.gesamtpreis !== undefined ? fields.gesamtpreis : (computedValues['gesamtpreis'] ?? '')}
           onChange={e => setFields(f => ({ ...f, gesamtpreis: clampNumberValue(formEnhancements, 'gesamtpreis', e.target.value) }))}
         />
@@ -491,7 +497,7 @@ export function VerleihvorgaengeDialog({ open, onClose, onSubmit, defaultValues,
     ),
     'status': (
       <div key="status" className="space-y-1.5">
-        <Label htmlFor="status">{fieldLabel('verleihvorgaenge', 'status')} <span className="text-destructive" aria-hidden="true">*</span></Label>
+        <Label htmlFor="status">{labelFor('status')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <div role="radiogroup" className="flex flex-wrap gap-1.5">
           <button
             type="button"
@@ -553,7 +559,7 @@ export function VerleihvorgaengeDialog({ open, onClose, onSubmit, defaultValues,
     ),
     'zustand_rueckgabe': (
       <div key="zustand_rueckgabe" className="space-y-1.5">
-        <Label htmlFor="zustand_rueckgabe">{fieldLabel('verleihvorgaenge', 'zustand_rueckgabe')}</Label>
+        <Label htmlFor="zustand_rueckgabe">{labelFor('zustand_rueckgabe')}</Label>
         <div role="radiogroup" className="flex flex-wrap gap-1.5">
           <button
             type="button"
@@ -599,10 +605,10 @@ export function VerleihvorgaengeDialog({ open, onClose, onSubmit, defaultValues,
     ),
     'bemerkungen': (
       <div key="bemerkungen" className="space-y-1.5">
-        <Label htmlFor="bemerkungen">{fieldLabel('verleihvorgaenge', 'bemerkungen')}</Label>
+        <Label htmlFor="bemerkungen">{labelFor('bemerkungen')}</Label>
         <Textarea
           id="bemerkungen"
-          placeholder="Besonderheiten zur Ausleihe"
+          placeholder=""
           value={fields.bemerkungen ?? ''}
           onChange={e => setFields(f => ({ ...f, bemerkungen: e.target.value }))}
           rows={3}
@@ -610,7 +616,15 @@ export function VerleihvorgaengeDialog({ open, onClose, onSubmit, defaultValues,
       </div>
     ),
   };
-  const orderedFields = applyFieldOrder(Object.keys(fieldBlocks), formEnhancements.fieldOrder);
+  // Fields this dialog never shows: the config's `hidden` and the fields the
+  // OVERVIEW changes with its own button (plan.dashboard.writes, how: button —
+  // a control, not a form value; S-3). A required field stays visible.
+  const DASHBOARD_BUTTON_FIELDS: string[] = [];
+  const ALWAYS_SHOWN: string[] = ['kunde', 'skateboard', 'ausleihdatum', 'geplante_rueckgabe', 'status'];
+  // the values the plan's create flow sets itself (fixed:…): preset on create and
+  // not asked — the dialog is the record's door, the flow's rule still holds (S-12)
+  const HIDDEN = new Set<string>([...(formEnhancements.hidden ?? []), ...DASHBOARD_BUTTON_FIELDS, ...(recordId ? [] : Object.keys(PLAN_CREATE_PRESETS))].filter(k => !ALWAYS_SHOWN.includes(k)));
+  const orderedFields = dropHidden(applyFieldOrder(Object.keys(fieldBlocks), formEnhancements.fieldOrder), HIDDEN);
   const orderedFieldsKey = orderedFields.map((it) => typeof it === 'string' ? it : it.row.join('+')).join(',');
 
   // Render-Modell für Computed-Felder:
@@ -751,7 +765,7 @@ export function VerleihvorgaengeDialog({ open, onClose, onSubmit, defaultValues,
                 ${scanning
                   ? 'border-primary/40 bg-primary/5'
                   : scanSuccess
-                    ? 'border-green-500/40 bg-green-50/50 dark:bg-green-950/20'
+                    ? 'border-success/40 bg-success/5'
                     : dragOver
                       ? 'border-primary bg-primary/10 scale-[1.01]'
                       : 'border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/50'
@@ -770,11 +784,11 @@ export function VerleihvorgaengeDialog({ open, onClose, onSubmit, defaultValues,
                 </div>
               ) : scanSuccess ? (
                 <div className="flex flex-col items-center justify-center py-8 gap-3">
-                  <div className="h-14 w-14 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
-                    <IconCircleCheck className="h-7 w-7 text-green-600 dark:text-green-400" />
+                  <div className="h-14 w-14 rounded-full bg-success/10 flex items-center justify-center">
+                    <IconCircleCheck className="h-7 w-7 text-success" />
                   </div>
                   <div className="text-center">
-                    <p className="text-sm font-medium text-green-700 dark:text-green-400">{t('scan_success')}</p>
+                    <p className="text-sm font-medium text-success">{t('scan_success')}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">{t('scan_success_sub')}</p>
                   </div>
                 </div>
@@ -891,7 +905,7 @@ export function VerleihvorgaengeDialog({ open, onClose, onSubmit, defaultValues,
                 if (SYSTEM_ASSIGNED.includes(k) && !recordId) {
                   return (
                     <div key={k} className="space-y-1.5 min-w-0">
-                      <Label>{fieldLabel('verleihvorgaenge', k)}</Label>
+                      <Label>{labelFor(k)}</Label>
                       <p className="text-sm text-muted-foreground">{t('assigned_by_system')}</p>
                     </div>
                   );
