@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "pages": [
+    {
+      "slug": "ausleih-anfrage",
+      "component": "AusleihAnfrage",
+      "title": "Skateboard ausleihen",
+      "endpoints": [
+        {
+          "entity": "skateboards",
+          "op": "list",
+          "fields": [
+            "bezeichnung",
+            "marke",
+            "typ",
+            "zustand",
+            "preis_pro_tag",
+            "foto"
+          ],
+          "scope": "r.v_verfuegbar != False",
+          "scope_description": "zeigt nur Skateboards, die nicht als nicht verfügbar markiert sind",
+          "max_records": 200
+        },
+        {
+          "entity": "verleihvorgaenge",
+          "op": "list",
+          "fields": [
+            "skateboard",
+            "ausleihdatum",
+            "geplante_rueckgabe",
+            "status"
+          ],
+          "scope": "r.v_status != 'zurueckgegeben'",
+          "scope_description": "zeigt nur Verleihvorgänge, die noch nicht zurückgegeben wurden (für den Belegungskalender)",
+          "max_records": 500
+        },
+        {
+          "entity": "kunden",
+          "op": "create",
+          "fields": [
+            "kunde_firstname",
+            "kunde_lastname",
+            "email",
+            "telefon",
+            "schutzausruestung"
+          ]
+        },
+        {
+          "entity": "verleihvorgaenge",
+          "op": "create",
+          "fields": [
+            "kunde",
+            "skateboard",
+            "ausleihdatum",
+            "geplante_rueckgabe",
+            "bemerkungen"
+          ]
+        }
+      ]
+    }
+  ]
+}

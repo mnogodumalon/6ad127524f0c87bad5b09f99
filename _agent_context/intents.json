@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "flows": [
+    {
+      "path": "/intents/verleih-anlegen",
+      "label": "Verleih anlegen",
+      "description": "Kunde und Skateboard wählen, Zeitraum und Kaution erfassen, Verleih reservieren",
+      "file": "src/pages/intents/VerleihAnlegenPage.tsx",
+      "summary": "/**\n * Verleih anlegen — 5-Schritt-Wizard.\n * Steps: 1) Kunde wählen oder neu anlegen → 2) Skateboard wählen → 3) Zeitraum → 4) Kaution → 5) Prüfen & anlegen.\n * Reads: kunden, skateboards, verleihvorgaenge (Belegung). Writes: kunden (optional, inline), verleihvorgaenge (status = reserviert).\n * Composes: IntentWizardShell, EntitySelectStep, AvailabilityRangePicker, Bound, Field, StepNav, SummaryStep, SuccessStep.\n */",
+      "components": [
+        "AvailabilityRangePicker",
+        "Bound",
+        "EntitySelectStep",
+        "IntentWizardShell",
+        "StepNav",
+        "SuccessStep",
+        "SummaryStep",
+        "WizardStep"
+      ],
+      "writes": []
+    },
+    {
+      "path": "/intents/board-ausgeben",
+      "label": "Board ausgeben",
+      "description": "Reservierten Verleih auswählen und das Board übergeben",
+      "file": "src/pages/intents/BoardAusgebenPage.tsx",
+      "summary": "/**\n * Board ausgeben — 3-Schritt-Wizard.\n * Steps: 1) Reservierten Verleihvorgang auswählen → 2) Board wählen → 3) Übergabe bestätigen.\n * Reads: verleihvorgaenge (nur Status reserviert), skateboards, kunden (Namen).\n * Writes: verleihvorgaenge.status = verliehen, skateboards.verfuegbar = false (useBoardAusgebenFlow).\n * Composes: IntentWizardShell, EntitySelectStep, SummaryStep, SuccessStep.\n */",
+      "components": [
+        "EntitySelectStep",
+        "IntentWizardShell",
+        "StepNav",
+        "SuccessStep",
+        "SummaryStep",
+        "WizardStep"
+      ],
+      "writes": []
+    },
+    {
+      "path": "/intents/rueckgabe-erfassen",
+      "label": "Rückgabe erfassen",
+      "description": "Verliehenen Vorgang auswählen, Rückgabe mit Zustand erfassen",
+      "file": "src/pages/intents/RueckgabeErfassenPage.tsx",
+      "summary": "/**\n * Rückgabe erfassen — 4-Schritt-Wizard.\n * Steps: 1) Offenen Verleihvorgang wählen → 2) Zustand bei Rückgabe → 3) Bemerkungen → 4) Prüfen & abschließen.\n * Reads: verleihvorgaenge (verliehen/überfällig), skateboards. Writes: verleihvorgaenge (update), skateboards (update, verfügbar).\n * Composes: IntentWizardShell, EntitySelectStep, Bound, StepNav, SummaryStep, SuccessStep.\n */",
+      "components": [
+        "Bound",
+        "EntitySelectStep",
+        "IntentWizardShell",
+        "StepNav",
+        "SuccessStep",
+        "SummaryStep",
+        "WizardStep"
+      ],
+      "writes": []
+    }
+  ],
+  "unregistered_pages": []
+}
