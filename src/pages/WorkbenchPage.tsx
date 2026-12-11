@@ -1,12 +1,11 @@
 import { useParams } from 'react-router-dom';
 
 /**
- * Workbench section pages (PLAN C2, O6): `#/werkzeuge`, `#/dateien`,
- * `#/oeffentliche-seiten`. The SPA is a host like the platform shell: it
- * places the ReWe page widget next to the dock column (`la-dock`, closed until
- * an element sends `dock:open`), nothing else. The widgets mount the Klar
- * elements themselves (tools table, files, public pages list) — those come
- * from the embed scripts in index.html, never from this bundle.
+ * Workbench section pages (PLAN C2): `#/werkzeuge`, `#/dateien`. The SPA is
+ * a host like the platform shell: it places the ReWe page widget next to the
+ * dock column (`la-dock`, closed until an element sends `dock:open`), nothing
+ * else. The widgets mount the Klar elements themselves (tools table, files) —
+ * those come from the embed scripts in index.html, never from this bundle.
  *
  * Same layout as the shell's `createSectionPage` (react-webcomponents,
  * content-widget/src/sectionPage.ts): the dock is a full-height column flush
@@ -63,15 +62,6 @@ export function FilesPage() {
         app-id={appId}
         file-id={appId && identifier ? `${appId}:${identifier}` : undefined}
       />
-    </SectionLayout>
-  );
-}
-
-/** `#/oeffentliche-seiten` (O6): the list of public pages; `#/verwaltung/oeffentliche-seiten` stays the admin page behind „Verwalten“ (B5). */
-export function PublicPagesPage() {
-  return (
-    <SectionLayout>
-      <la-public-pages-page-widget className={PAGE_CLASS} appgroup-id={APPGROUP_ID} />
     </SectionLayout>
   );
 }

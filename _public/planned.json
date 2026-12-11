@@ -1,4 +1,88 @@
 {
   "version": 1,
-  "pages": []
+  "pages": [
+    {
+      "slug": "ausleih-anfrage",
+      "component": "AusleihAnfrage",
+      "title": "Ausleih anfrage",
+      "endpoints": [
+        {
+          "entity": "skateboards",
+          "op": "list",
+          "fields": [
+            "bezeichnung",
+            "marke",
+            "typ",
+            "zustand",
+            "preis_pro_tag",
+            "foto"
+          ]
+        },
+        {
+          "entity": "verleihvorgaenge",
+          "op": "list",
+          "fields": [
+            "skateboard",
+            "ausleihdatum",
+            "geplante_rueckgabe",
+            "status"
+          ],
+          "max_records": 500
+        },
+        {
+          "entity": "verleihvorgaenge",
+          "op": "list",
+          "fields": [
+            "ausleihdatum",
+            "geplante_rueckgabe",
+            "skateboard"
+          ],
+          "purpose": "availability",
+          "availability_fields": [
+            "ausleihdatum",
+            "geplante_rueckgabe",
+            "skateboard"
+          ],
+          "max_records": 500
+        },
+        {
+          "entity": "kunden",
+          "op": "create",
+          "fields": [
+            "email",
+            "telefon",
+            "kunde_lastname",
+            "kunde_firstname",
+            "schutzausruestung"
+          ],
+          "typed": [
+            "email",
+            "telefon",
+            "kunde_firstname",
+            "schutzausruestung"
+          ]
+        },
+        {
+          "entity": "verleihvorgaenge",
+          "op": "create",
+          "fields": [
+            "kunde",
+            "skateboard",
+            "bemerkungen",
+            "ausleihdatum",
+            "geplante_rueckgabe"
+          ],
+          "preset_fields": {
+            "status": "reserviert"
+          },
+          "main": true,
+          "typed": [
+            "bemerkungen",
+            "ausleihdatum",
+            "geplante_rueckgabe"
+          ]
+        }
+      ]
+    }
+  ]
 }

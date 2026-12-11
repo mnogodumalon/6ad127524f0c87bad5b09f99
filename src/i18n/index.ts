@@ -1972,7 +1972,7 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
           "kaution": "Deposit (in €)",
           "gesamtpreis": "Total Price (in €)",
           "status": "Status",
-          "zustand_rueckgabe": "Condition at Return",
+          "zustand_rueckgabe": "Condition on Return",
           "bemerkungen": "Notes"
         },
         "lookups": {
@@ -1984,7 +1984,7 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
           },
           "zustand_rueckgabe": {
             "einwandfrei": "Perfect",
-            "leichte_gebrauchsspuren": "Slight Signs of Use",
+            "leichte_gebrauchsspuren": "Minor Signs of Wear",
             "beschaedigt": "Damaged"
           }
         }

@@ -14,7 +14,7 @@ index.css is pre-generated with the shared design system. Do NOT edit it.
 src/config/ai-features.ts is editable — set AI_PHOTO_SCAN['Entity'] = true to enable photo scan in dialogs.
 NEVER use Bash cat/echo/heredoc for file operations — always use Read/Write/Edit tools.
 
-Generated 214 scaffold files:
+Generated 215 scaffold files:
   - src/App.tsx
   - src/i18n/index.ts
   - src/i18n/common.ts
@@ -135,6 +135,7 @@ Generated 214 scaffold files:
   - src/lib/journey/flows/VerleihAnlegen.ts
   - src/lib/journey/flows/BoardAusgeben.ts
   - src/lib/journey/flows/RueckgabeErfassen.ts
+  - src/lib/journey/pages/AusleihAnfrage.ts
   - src/components/public/DesignedDisplay.tsx
   - src/lib/journey/displayOrder.ts
   - src/lib/journey/refNames.ts
@@ -213,6 +214,7 @@ Generated 214 scaffold files:
   - src/components/widgets/QrCode.tsx
   - src/components/widgets/QrCode.example.tsx
   - src/components/widgets/PublicPageQr.tsx
+  - src/components/widgets/JoinQr.tsx
   - src/components/widgets/SubmissionEditLink.tsx
   - src/components/widgets/RecordDoorLink.tsx
   - tsconfig.app.json
@@ -227,7 +229,6 @@ Generated 214 scaffold files:
   - src/components/EntityCrud.tsx
   - src/types/leaflet-plugins.d.ts
   - .lane-context.md
-  - src/theme/custom-colors.css
   - scripts/check-scheme.mjs
 
 ## The enrich() output contract
